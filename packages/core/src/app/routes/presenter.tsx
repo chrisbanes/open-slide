@@ -27,7 +27,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cachedNotes, useNotes } from '@/lib/inspector/use-notes';
+import { useCachedNotes, useNotes } from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
@@ -1018,7 +1018,7 @@ function SpeakerNotes({
   const t = useLocale();
   const [editing, setEditing] = useState(false);
   const [, refresh] = useReducer((n: number) => n + 1, 0);
-  const shown = cachedNotes(slideId, index) ?? note;
+  const shown = useCachedNotes(slideId, index) ?? note;
   const [sizeIndex, setSizeIndex] = useState(() => {
     if (typeof window === 'undefined') return NOTES_FONT_SIZE_DEFAULT_INDEX;
     const stored = Number(window.localStorage.getItem(NOTES_FONT_SIZE_STORAGE_KEY));
@@ -1122,7 +1122,7 @@ function NotesEditor({
   const t = useLocale();
   const { value, setValue, status, flush } = useNotes(slideId, index, initial);
   // Declared after useNotes so its cleanup has already handed unsaved text to
-  // cachedNotes when the read view re-renders.
+  // the notes cache when the read view re-renders.
   useEffect(() => onClosed, [onClosed]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3">

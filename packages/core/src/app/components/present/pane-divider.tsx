@@ -4,6 +4,15 @@ import { clampPane, PANE_MAX, PANE_MIN } from './pane-split';
 
 type Measure = () => { size: number; total: number };
 
+const KEY_STEPS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  PageDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  PageUp: -1,
+};
+
 // A splitter that stores the pane's share of `total` instead of pixels, so a
 // layout tuned on one screen still fits another. Double-click or Home hands
 // the pane back to the automatic layout.
@@ -51,6 +60,7 @@ export function PaneDivider({
   }, [dragging, vertical]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { start: pos(e), ...measure() };
@@ -63,29 +73,33 @@ export function PaneDivider({
     onChange((drag.size + pos(e) - drag.start) / drag.total);
   };
 
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
+  const endDrag = () => {
     dragRef.current = null;
     setDragging(false);
   };
 
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    endDrag();
+  };
+
+  // Every arrow and page key is consumed: the presenter turns any of them it
+  // receives into a slide change.
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const grow = vertical ? 'ArrowRight' : 'ArrowDown';
-    const shrink = vertical ? 'ArrowLeft' : 'ArrowUp';
     if (e.key === 'Home') {
       e.preventDefault();
       e.stopPropagation();
       onChange(null);
       return;
     }
-    if (e.key !== grow && e.key !== shrink) return;
+    const direction = KEY_STEPS[e.key];
+    if (!direction) return;
     e.preventDefault();
     e.stopPropagation();
-    const current = renderedFraction();
-    const step = e.shiftKey ? 0.05 : 0.01;
-    onChange(current + (e.key === grow ? step : -step));
+    const step = e.shiftKey || e.key.startsWith('Page') ? 0.05 : 0.01;
+    onChange(renderedFraction() + direction * step);
   };
 
   return (
@@ -103,6 +117,7 @@ export function PaneDivider({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
       onFocus={() => setRendered(renderedFraction())}
       onDoubleClick={() => onChange(null)}

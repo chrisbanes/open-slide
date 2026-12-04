@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { enterPlayMode, openSlide, readSlideSource } from './helpers.ts';
+import { editorCanvas, enterPlayMode, openSlide, readSlideSource } from './helpers.ts';
 
 const counter = (page: Page) => page.getByRole('textbox', { name: 'Jump' });
 
@@ -106,6 +106,23 @@ test.describe('presenter view', () => {
     await page.getByRole('separator', { name: 'Resize current slide' }).dblclick();
     await expect.poll(width).toBeCloseTo(autoWidth, 0);
     await expect.poll(height).toBeCloseTo(autoHeight, 0);
+  });
+
+  test('arrow and page keys on a divider never change slides', async ({ page, context }) => {
+    await openSlide(page, 'alpha');
+    await enterPlayMode(page);
+    const popupPromise = context.waitForEvent('page');
+    await page.keyboard.press('p');
+    const popup = await popupPromise;
+    await expect(counter(popup)).toHaveAttribute('placeholder', '01', { timeout: 30_000 });
+
+    for (const name of ['Resize speaker notes', 'Resize current slide']) {
+      await popup.getByRole('separator', { name }).focus();
+      for (const key of ['ArrowDown', 'ArrowRight', 'PageDown']) await popup.keyboard.press(key);
+    }
+    await popup.getByRole('button', { name: 'Next slide (→)', exact: true }).click();
+    await expect(counter(popup)).toHaveAttribute('placeholder', '02');
+    await expect(page).toHaveURL(/[?&]p=2/);
   });
 
   test('a wide stage on a short window keeps the console on screen', async ({ page }) => {
@@ -318,5 +335,35 @@ test.describe('presenter notes editing', () => {
     await box.press('Escape');
     await expect(popup.getByText('Closed before the save')).toBeVisible();
     await expect.poll(() => readSlideSource('alpha')).toContain('Closed before the save');
+  });
+
+  test('a note saved in one window shows in the other', async ({ page, context }) => {
+    await openSlide(page, 'alpha');
+    const notesButton = page.getByRole('button', { name: /Notes/ });
+    await notesButton.click();
+    const drawer = page.locator('[data-notes-drawer] textarea');
+    await expect(drawer).toHaveValue('Alpha speaker note');
+    await notesButton.blur();
+    await enterPlayMode(page);
+    const popupPromise = context.waitForEvent('page');
+    await page.keyboard.press('p');
+    const popup = await popupPromise;
+    await expect(popup.getByText('Alpha speaker note')).toBeVisible({ timeout: 30_000 });
+
+    await popup.getByRole('button', { name: 'Edit notes', exact: true }).click();
+    const box = popup.getByRole('textbox', { name: 'Speaker notes' });
+    await box.fill('From the presenter');
+    await box.press('Escape');
+    await expect.poll(() => readSlideSource('alpha')).toContain('From the presenter');
+
+    await page.bringToFront();
+    await page.keyboard.press('Escape');
+    await expect(editorCanvas(page)).toBeVisible();
+    await expect(drawer).toHaveValue('From the presenter');
+
+    await drawer.fill('From the drawer');
+    await expect(popup.getByText('From the drawer')).toBeVisible();
+    await expect.poll(() => readSlideSource('alpha')).toContain('From the drawer');
+    await popup.close();
   });
 });

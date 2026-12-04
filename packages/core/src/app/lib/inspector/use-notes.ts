@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { forgetWrite, onAbandon, trackWrite, useUnsavedSource } from '@/lib/unsaved';
 
 export type NoteSaveStatus =
@@ -11,7 +11,7 @@ const DEBOUNCE_MS = 600;
 
 type Target = { slideId: string; index: number };
 type Detached = Target & { text: string; seq: number };
-type Editor = { target: { current: Target }; drop: () => void };
+type Editor = { target: { current: Target }; dirty: () => boolean; drop: () => void };
 type WriteResult = { kind: 'saved' } | { kind: 'skipped' } | { kind: 'error'; message: string };
 
 // HMR is suppressed for our writes, so the cached slide module's `notes`
@@ -56,6 +56,34 @@ function writing(target: Target): boolean {
 
 export function cachedNotes(slideId: string, index: number): string | undefined {
   return findDetached({ slideId, index })?.text ?? sessionCache.get(cacheKey(slideId, index));
+}
+
+type Saved = Target & { text: string };
+const listeners = new Set<() => void>();
+// HMR skips note writes in every window, so other windows (the presenter popup,
+// another editor tab) learn of a save here instead of showing, then overwriting,
+// the text from before it.
+const peers =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('open-slide:notes')
+    : null;
+peers?.addEventListener('message', (e: MessageEvent<Saved>) => {
+  const { slideId, index, text } = e.data;
+  const target = { slideId, index };
+  if (findDetached(target) || writing(target)) return;
+  for (const editor of editors)
+    if (sameTarget(editor.target.current, target) && editor.dirty()) return;
+  sessionCache.set(cacheKey(slideId, index), text);
+  for (const listener of listeners) listener();
+});
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useCachedNotes(slideId: string, index: number): string | undefined {
+  return useSyncExternalStore(subscribe, () => cachedNotes(slideId, index));
 }
 
 const errorMessage = (err: unknown) => String((err as Error).message ?? err);
@@ -128,6 +156,7 @@ async function sendNotes(target: Target, text: string): Promise<WriteResult> {
     }
     if (!res.ok) throw new Error(body.error ?? `PUT /__notes → ${res.status}`);
     sessionCache.set(key, text);
+    peers?.postMessage({ slideId: slot.slideId, index: slot.index, text } satisfies Saved);
     for (const left of detached) {
       if (!sameTarget(left, slot) || left.seq > startSeq) continue;
       detached.delete(left);
@@ -275,7 +304,7 @@ export async function changeNotesPages(
 }
 
 export function useNotes(slideId: string, index: number, initial: string | undefined) {
-  const initialText = cachedNotes(slideId, index) ?? initial ?? '';
+  const initialText = useCachedNotes(slideId, index) ?? initial ?? '';
   const [value, setValueState] = useState(initialText);
   const [status, setStatus] = useState<NoteSaveStatus>({ kind: 'idle' });
   const [dropped, setDropped] = useState(0);
@@ -349,6 +378,7 @@ export function useNotes(slideId: string, index: number, initial: string | undef
   useEffect(() => {
     const editor: Editor = {
       target: targetRef,
+      dirty: () => dirtyRef.current,
       drop: () => {
         detachDirty();
         setDropped((n) => n + 1);
