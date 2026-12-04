@@ -157,6 +157,8 @@ export const es: Locale = {
     notesTextLarger: 'Ampliar texto de las notas',
     resizeNotes: 'Redimensionar notas del orador',
     resizeCurrentSlide: 'Redimensionar diapositiva actual',
+    editNotes: 'Editar notas',
+    doneEditingNotes: 'Terminar de editar las notas',
     noNotesPrefix: 'Esta diapositiva no tiene notas. Añade ',
     noNotesSuffix: ' al módulo de la presentación para verlas aquí.',
     blackScreen: 'Pantalla negra',
