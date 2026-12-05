@@ -144,7 +144,14 @@ export function Presenter() {
     [slideId, send, navigate],
   );
   const goPrev = useCallback(() => send({ type: 'prev' }), [send]);
-  const goNext = useCallback(() => send({ type: 'next' }), [send]);
+  // Editing notes or a comment pauses the talk clock; Next picks it back up.
+  // A pause from the Pause button is left alone.
+  const editPausedRef = useRef(false);
+  const resumeAfterEditRef = useRef(() => {});
+  const goNext = useCallback(() => {
+    resumeAfterEditRef.current();
+    send({ type: 'next' });
+  }, [send]);
   const goTo = useCallback((i: number) => send({ type: 'goto', index: i }), [send]);
   const toggleBlack = useCallback(() => send({ type: 'toggle-blackout', mode: 'black' }), [send]);
   const toggleWhite = useCallback(() => send({ type: 'toggle-blackout', mode: 'white' }), [send]);
@@ -224,12 +231,24 @@ export function Presenter() {
   const pageTimes = state?.pageTimes ?? localPageTimes;
   const togglePause = () => {
     const now = Date.now();
+    editPausedRef.current = false;
     if (pausedElapsed === null) {
       setPausedElapsed(now - startedAt);
     } else {
       setOwnStart(now - pausedElapsed);
       setPausedElapsed(null);
     }
+  };
+  const pauseForEdit = () => {
+    if (pausedElapsed !== null) return;
+    editPausedRef.current = true;
+    setPausedElapsed(Date.now() - startedAt);
+  };
+  resumeAfterEditRef.current = () => {
+    if (!editPausedRef.current || pausedElapsed === null) return;
+    editPausedRef.current = false;
+    setOwnStart(Date.now() - pausedElapsed);
+    setPausedElapsed(null);
   };
   // Also re-requests state so Reset doubles as a way to rejoin a projection
   // whose initial reply this window missed.
@@ -429,7 +448,7 @@ export function Presenter() {
             </div>
           </div>
 
-          <SpeakerNotes slideId={slideId} index={index} note={note} />
+          <SpeakerNotes slideId={slideId} index={index} note={note} onEdit={pauseForEdit} />
         </div>
       </main>
     </div>
@@ -1030,13 +1049,19 @@ function SpeakerNotes({
   slideId,
   index,
   note,
+  onEdit,
 }: {
   slideId: string;
   index: number;
   note: string | undefined;
+  onEdit: () => void;
 }) {
   const t = useLocale();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const setEditing = (next: boolean) => {
+    if (next) onEdit();
+    setEditingState(next);
+  };
   const shown = useCachedNotes(slideId, index) ?? note;
   const saveError = useDetachedNotesError(slideId, index);
   const [sizeIndex, setSizeIndex] = useState(() => {
@@ -1074,14 +1099,16 @@ function SpeakerNotes({
           >
             <AArrowUp className="size-4" />
           </ConsoleButton>
-          {import.meta.env.DEV && <SlideCommentButton slideId={slideId} index={index} />}
+          {import.meta.env.DEV && (
+            <SlideCommentButton slideId={slideId} index={index} onOpen={onEdit} />
+          )}
           {import.meta.env.DEV && (
             <ConsoleButton
               label={t.presenter.editNotes}
               variant="ghost"
               size="icon-sm"
               aria-pressed={editing}
-              onClick={() => setEditing((e) => !e)}
+              onClick={() => setEditing(!editing)}
               className={cn(editing && 'bg-brand-soft text-brand hover:bg-brand-soft')}
             >
               {editing ? <Check className="size-4" /> : <Pencil className="size-3.5" />}
@@ -1136,11 +1163,25 @@ function SpeakerNotes({
   );
 }
 
-function SlideCommentButton({ slideId, index }: { slideId: string; index: number }) {
+function SlideCommentButton({
+  slideId,
+  index,
+  onOpen,
+}: {
+  slideId: string;
+  index: number;
+  onOpen: () => void;
+}) {
   const t = useLocale();
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen();
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
         render={
           <ConsoleButton

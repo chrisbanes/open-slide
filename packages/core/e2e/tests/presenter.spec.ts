@@ -284,6 +284,31 @@ test.describe('presenter view', () => {
     await expect.poll(seconds, { timeout: 3_000 }).toBeGreaterThan(resumed);
   });
 
+  test('editing notes or a comment pauses the clock until Next', async ({ page }) => {
+    await page.goto('/s/alpha/presenter');
+    await expect(page.locator('time[title="Elapsed"]')).toHaveText(/^00:0[1-9]$/, {
+      timeout: 30_000,
+    });
+    const resume = page.getByRole('button', { name: 'Resume', exact: true });
+    const pause = page.getByRole('button', { name: 'Pause', exact: true });
+
+    await page.getByRole('button', { name: 'Edit notes', exact: true }).click();
+    await expect(resume).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('textbox', { name: 'Speaker notes' }).press('Escape');
+    await page.keyboard.press('ArrowRight');
+    await expect(pause).toHaveAttribute('aria-pressed', 'false');
+
+    await page.getByRole('button', { name: 'Comment on this slide', exact: true }).click();
+    await expect(resume).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Next slide (→)', exact: true }).click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'false');
+
+    await pause.click();
+    await page.keyboard.press('ArrowRight');
+    await expect(resume).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('reset while paused shows 00:00 and stays paused', async ({ page }) => {
     await page.goto('/s/alpha/presenter');
     const elapsed = page.locator('time[title="Elapsed"]');
