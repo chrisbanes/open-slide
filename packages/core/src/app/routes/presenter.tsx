@@ -19,7 +19,6 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useReducer,
   useRef,
   useState,
 } from 'react';
@@ -27,14 +26,19 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useCachedNotes, useNotes } from '@/lib/inspector/use-notes';
+import {
+  detachNotes,
+  noteStatusLabel,
+  useCachedNotes,
+  useDetachedNotesError,
+  useNotes,
+} from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
 import { cn, formatClock, pad2 } from '@/lib/utils';
 import { NoteMarkdown } from '../components/note-markdown';
-import { noteStatusLabel } from '../components/notes-drawer';
 import {
   createPageTimes,
   type PageTimes,
@@ -308,6 +312,7 @@ export function Presenter() {
                 size: stageRef.current?.offsetWidth ?? 0,
                 total: (columnsRef.current?.clientWidth ?? 0) - 20,
               })}
+              observe={() => [stageRef.current, columnsRef.current]}
               className="-right-5 hidden lg:block"
             />
             <NowShowing
@@ -349,6 +354,10 @@ export function Presenter() {
                     0,
                   total: columnsRef.current?.clientHeight ?? 0,
                 })}
+                observe={() => [
+                  stageRef.current?.querySelector('.presenter-now'),
+                  columnsRef.current,
+                ]}
                 className="-top-2"
               />
             </div>
@@ -1017,8 +1026,8 @@ function SpeakerNotes({
 }) {
   const t = useLocale();
   const [editing, setEditing] = useState(false);
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
   const shown = useCachedNotes(slideId, index) ?? note;
+  const saveError = useDetachedNotesError(slideId, index);
   const [sizeIndex, setSizeIndex] = useState(() => {
     if (typeof window === 'undefined') return NOTES_FONT_SIZE_DEFAULT_INDEX;
     const stored = Number(window.localStorage.getItem(NOTES_FONT_SIZE_STORAGE_KEY));
@@ -1056,7 +1065,7 @@ function SpeakerNotes({
           </ConsoleButton>
           {import.meta.env.DEV && (
             <ConsoleButton
-              label={editing ? t.presenter.doneEditingNotes : t.presenter.editNotes}
+              label={t.presenter.editNotes}
               variant="ghost"
               size="icon-sm"
               aria-pressed={editing}
@@ -1075,7 +1084,6 @@ function SpeakerNotes({
           initial={note}
           fontSize={NOTES_FONT_SIZES[sizeIndex]}
           onDone={() => setEditing(false)}
-          onClosed={refresh}
         />
       ) : (
         // biome-ignore lint/a11y/noStaticElementInteractions: pointer-only shortcut; the pencil button is the keyboard path
@@ -1098,6 +1106,20 @@ function SpeakerNotes({
           )}
         </div>
       )}
+      {!editing && saveError !== undefined && (
+        <p role="alert" className="flex items-center gap-2 px-4 pb-3 text-[12px] text-destructive">
+          <span className="min-w-0 truncate">
+            {noteStatusLabel(t, { kind: 'error', message: saveError })}
+          </span>
+          <button
+            type="button"
+            className="shrink-0 underline underline-offset-2"
+            onClick={() => detachNotes({ slideId, index }, shown ?? '')}
+          >
+            {t.agent.retry}
+          </button>
+        </p>
+      )}
     </section>
   );
 }
@@ -1110,20 +1132,15 @@ function NotesEditor({
   initial,
   fontSize,
   onDone,
-  onClosed,
 }: {
   slideId: string;
   index: number;
   initial: string | undefined;
   fontSize: number;
   onDone: () => void;
-  onClosed: () => void;
 }) {
   const t = useLocale();
   const { value, setValue, status, flush } = useNotes(slideId, index, initial);
-  // Declared after useNotes so its cleanup has already handed unsaved text to
-  // the notes cache when the read view re-renders.
-  useEffect(() => onClosed, [onClosed]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-4 pb-3">
       <textarea

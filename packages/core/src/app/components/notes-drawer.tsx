@@ -1,10 +1,9 @@
 import { ChevronDown, ChevronUp, NotebookPen } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PANEL_TRANSITION_MS, usePanelMount } from '@/components/panel/panel-shell';
-import { type NoteSaveStatus, useNotes } from '@/lib/inspector/use-notes';
+import { noteStatusLabel, useNotes } from '@/lib/inspector/use-notes';
 import { format, useLocale } from '@/lib/use-locale';
 import { cn } from '@/lib/utils';
-import type { Locale } from '../../locale/types';
 
 const STORAGE_KEY = 'open-slide:notes-drawer-open';
 const DRAWER_CONTENT_H = 166;
@@ -15,19 +14,6 @@ type Props = {
   total: number;
   initial: string | undefined;
 };
-
-export function noteStatusLabel(t: Locale, status: NoteSaveStatus): string {
-  switch (status.kind) {
-    case 'saving':
-      return t.notesDrawer.statusSaving;
-    case 'saved':
-      return t.notesDrawer.statusSaved;
-    case 'error':
-      return format(t.notesDrawer.statusError, { msg: status.message });
-    default:
-      return '';
-  }
-}
 
 export function NotesDrawer({ slideId, index, total, initial }: Props) {
   const t = useLocale();

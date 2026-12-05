@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { deleteSlide, duplicateSlide } from './helpers.ts';
 
 test.describe('home slide browser', () => {
   test('lists every fixture deck with its display title', async ({ page }) => {
@@ -121,5 +122,16 @@ test.describe('home slide browser', () => {
       };
       for (const folder of folders) await request.delete(`/__folders/${folder.id}`);
     }
+  });
+
+  test('a deck deleted right after a notes save leaves the list', async ({ page, request }) => {
+    await duplicateSlide(request, 'alpha', 'notes-then-delete');
+    const saved = await request.put('/__notes', {
+      data: { slideId: 'notes-then-delete', index: 0, text: 'Saved just before deleting' },
+    });
+    expect(saved.ok()).toBe(true);
+    await deleteSlide(request, 'notes-then-delete');
+    await page.goto('/');
+    await expect(page.locator('li h3')).toHaveCount(4);
   });
 });

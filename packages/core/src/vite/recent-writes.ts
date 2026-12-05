@@ -22,6 +22,10 @@ export function recordWrite(file: string, now: number = Date.now()): void {
   recentWrites.set(file, now);
 }
 
+export function forgetRecentWrite(file: string): void {
+  recentWrites.delete(file);
+}
+
 /**
  * True if `file` was recorded within the recent-write window. Expired entries
  * are pruned so a stale path can no longer suppress a later genuine edit.

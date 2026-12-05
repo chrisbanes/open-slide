@@ -21,6 +21,7 @@ export function PaneDivider({
   label,
   value,
   measure,
+  observe,
   onChange,
   className,
 }: {
@@ -28,13 +29,16 @@ export function PaneDivider({
   label: string;
   value: number | null;
   measure: Measure;
-  onChange: (fraction: number | null) => void;
+  // The elements whose resizing can change the measured fraction.
+  observe: () => (Element | null | undefined)[];
+  onChange: (fraction: number | null, live?: boolean) => void;
   className?: string;
 }) {
   const [dragging, setDragging] = useState(false);
   const [rendered, setRendered] = useState<number | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ start: number; size: number; total: number } | null>(null);
+  const dragRef = useRef<{ start: number; size: number; total: number; last?: number } | null>(
+    null,
+  );
   const vertical = orientation === 'vertical';
 
   // CSS clamps the stored fraction, so report and step from the size on screen.
@@ -42,10 +46,18 @@ export function PaneDivider({
     const { size, total } = measure();
     return total > 0 ? clampPane(size / total) : (value ?? 0.5);
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure after each resize lands
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+  const observeRef = useRef(observe);
+  observeRef.current = observe;
   useEffect(() => {
-    if (document.activeElement === ref.current) setRendered(renderedFraction());
-  }, [value]);
+    const observer = new ResizeObserver(() => {
+      const { size, total } = measureRef.current();
+      if (total > 0) setRendered(clampPane(size / total));
+    });
+    for (const el of observeRef.current()) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const pos = (e: React.PointerEvent) => (vertical ? e.clientX : e.clientY);
 
   useEffect(() => {
@@ -70,10 +82,13 @@ export function PaneDivider({
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.total <= 0) return;
-    onChange((drag.size + pos(e) - drag.start) / drag.total);
+    drag.last = (drag.size + pos(e) - drag.start) / drag.total;
+    onChange(drag.last, true);
   };
 
   const endDrag = () => {
+    const last = dragRef.current?.last;
+    if (last !== undefined) onChange(last);
     dragRef.current = null;
     setDragging(false);
   };
@@ -108,7 +123,6 @@ export function PaneDivider({
       role="separator"
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-label={label}
-      ref={ref}
       aria-valuenow={Math.round((rendered ?? value ?? 0.5) * 100)}
       aria-valuemin={PANE_MIN * 100}
       aria-valuemax={PANE_MAX * 100}
@@ -119,7 +133,6 @@ export function PaneDivider({
       onPointerCancel={onPointerUp}
       onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
-      onFocus={() => setRendered(renderedFraction())}
       onDoubleClick={() => onChange(null)}
       className={cn(
         'group/divider absolute z-20 touch-none rounded-full outline-none',

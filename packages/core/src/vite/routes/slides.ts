@@ -21,7 +21,7 @@ import { readManifest, writeManifest } from '../../files/folders.ts';
 import { validateMutationRequest } from '../../http/request-guard.ts';
 import { withFileLock } from '../file-lock.ts';
 import { invalidateSlidesModule } from '../open-slide-plugin.ts';
-import { recordWrite } from '../recent-writes.ts';
+import { forgetRecentWrite, recordWrite } from '../recent-writes.ts';
 import { type ApiContext, json, readBody } from './context.ts';
 
 // POST   /__slides                        create a blank slide → { slideId }
@@ -262,6 +262,10 @@ export function registerSlideRoutes(server: ViteDevServer, ctx: ApiContext): voi
         if (!requestCheck.ok) {
           return json(res, requestCheck.status, { error: requestCheck.error });
         }
+        const entry = resolveSlideEntry(ctx.slidesRoot, slideId);
+        // A notes save moments ago would hide the deletion from the watcher, and
+        // the edits to a deck re-created under the same id right after it.
+        if (entry) forgetRecentWrite(entry);
         const removed = await rmSlideDir(ctx.slidesRoot, slideId);
         if (!removed) return json(res, 404, { error: 'slide not found' });
 

@@ -83,13 +83,22 @@ test.describe('presenter view', () => {
       await page.mouse.up();
     };
 
+    const valueNow = async (name: string) =>
+      Number(await page.getByRole('separator', { name }).getAttribute('aria-valuenow'));
+
     const autoWidth = await width();
     const autoHeight = await height();
+    const autoValues = [
+      await valueNow('Resize speaker notes'),
+      await valueNow('Resize current slide'),
+    ];
     await drag('Resize speaker notes', -150, 0);
     await drag('Resize current slide', 0, -80);
     const dragged = { width: await width(), height: await height() };
     expect(dragged.width).toBeGreaterThan(autoWidth + 100);
     expect(dragged.height).toBeLessThan(autoHeight - 50);
+    await expect.poll(() => valueNow('Resize speaker notes')).toBeLessThan(autoValues[0] - 5);
+    await expect.poll(() => valueNow('Resize current slide')).toBeLessThan(autoValues[1] - 5);
 
     await page.reload();
     await expect(page.getByText('Alpha speaker note')).toBeVisible({ timeout: 30_000 });
@@ -293,7 +302,9 @@ test.describe('presenter view', () => {
 });
 
 test.describe('presenter notes editing', () => {
-  test.afterEach(async ({ request }) => {
+  test.afterEach(async ({ context, request }) => {
+    // A closed page can't start another save that would land after the restore.
+    for (const open of context.pages()) await open.close();
     const res = await request.put('/__notes', {
       data: { slideId: 'alpha', index: 0, text: 'Alpha speaker note' },
     });
@@ -365,5 +376,28 @@ test.describe('presenter notes editing', () => {
     await expect(popup.getByText('From the drawer')).toBeVisible();
     await expect.poll(() => readSlideSource('alpha')).toContain('From the drawer');
     await popup.close();
+  });
+
+  test('a save that fails after the editor closes shows a retry', async ({ page }) => {
+    await page.goto('/s/alpha/presenter');
+    await expect(page.getByText('Alpha speaker note')).toBeVisible({ timeout: 30_000 });
+    await page.route('**/__notes', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 500, json: { error: 'disk full' } })
+        : route.fallback(),
+    );
+
+    await page.getByRole('button', { name: 'Edit notes', exact: true }).click();
+    const box = page.getByRole('textbox', { name: 'Speaker notes' });
+    await box.fill('Saved on retry');
+    await box.press('Escape');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('disk full');
+    await expect(page.getByText('Saved on retry')).toBeVisible();
+
+    await page.unroute('**/__notes');
+    await alert.getByRole('button', { name: 'Retry' }).click();
+    await expect(alert).toBeHidden();
+    await expect.poll(() => readSlideSource('alpha')).toContain('Saved on retry');
   });
 });

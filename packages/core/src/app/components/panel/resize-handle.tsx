@@ -61,6 +61,7 @@ export function ResizeHandle({
   }, [resizing, onResizingChange]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = { startX: e.clientX, startWidth: width };
@@ -73,12 +74,16 @@ export function ResizeHandle({
     onResize(clamp(dragRef.current.startWidth + delta, min, max));
   };
 
+  const endDrag = () => {
+    dragRef.current = null;
+    setResizing(false);
+  };
+
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    dragRef.current = null;
-    setResizing(false);
+    endDrag();
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -107,6 +112,7 @@ export function ResizeHandle({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
       onDoubleClick={() => onResize(defaultWidth)}
       className={cn(

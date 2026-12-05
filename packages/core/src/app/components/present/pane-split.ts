@@ -22,9 +22,11 @@ export function useStoredPane(key: string) {
       return null;
     }
   });
-  const set = (next: number | null) => {
+  // `live` skips storage while a drag is still moving.
+  const set = (next: number | null, live = false) => {
     const v = next === null ? null : clampPane(next);
     setValue(v);
+    if (live) return;
     try {
       if (v === null) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, String(v));

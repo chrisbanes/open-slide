@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { forgetWrite, onAbandon, trackWrite, useUnsavedSource } from '@/lib/unsaved';
+import { format } from '../../../locale/format';
+import type { Locale } from '../../../locale/types';
 
 export type NoteSaveStatus =
   | { kind: 'idle' }
@@ -10,7 +12,7 @@ export type NoteSaveStatus =
 const DEBOUNCE_MS = 600;
 
 type Target = { slideId: string; index: number };
-type Detached = Target & { text: string; seq: number };
+type Detached = Target & { text: string; seq: number; error?: string };
 type Editor = { target: { current: Target }; dirty: () => boolean; drop: () => void };
 type WriteResult = { kind: 'saved' } | { kind: 'skipped' } | { kind: 'error'; message: string };
 
@@ -74,8 +76,12 @@ peers?.addEventListener('message', (e: MessageEvent<Saved>) => {
   for (const editor of editors)
     if (sameTarget(editor.target.current, target) && editor.dirty()) return;
   sessionCache.set(cacheKey(slideId, index), text);
-  for (const listener of listeners) listener();
+  notify();
 });
+
+function notify() {
+  for (const listener of listeners) listener();
+}
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -84,6 +90,24 @@ function subscribe(listener: () => void) {
 
 export function useCachedNotes(slideId: string, index: number): string | undefined {
   return useSyncExternalStore(subscribe, () => cachedNotes(slideId, index));
+}
+
+// The failure of a write whose editor has closed, which would otherwise go unseen.
+export function useDetachedNotesError(slideId: string, index: number): string | undefined {
+  return useSyncExternalStore(subscribe, () => findDetached({ slideId, index })?.error);
+}
+
+export function noteStatusLabel(t: Locale, status: NoteSaveStatus): string {
+  switch (status.kind) {
+    case 'saving':
+      return t.notesDrawer.statusSaving;
+    case 'saved':
+      return t.notesDrawer.statusSaved;
+    case 'error':
+      return format(t.notesDrawer.statusError, { msg: status.message });
+    default:
+      return '';
+  }
 }
 
 const errorMessage = (err: unknown) => String((err as Error).message ?? err);
@@ -162,6 +186,7 @@ async function sendNotes(target: Target, text: string): Promise<WriteResult> {
       detached.delete(left);
       forgetWrite(left);
     }
+    notify();
     return { kind: 'saved' };
   } catch (err) {
     if ((err as { name?: string }).name === 'AbortError') return { kind: 'skipped' };
@@ -177,14 +202,19 @@ export function detachNotes(target: Target, text: string): void {
   if (entry) {
     entry.text = text;
     entry.seq = ++seq;
+    entry.error = undefined;
   } else {
     entry = { ...target, text, seq: ++seq };
     detached.add(entry);
   }
   const owned = entry;
+  notify();
   trackWrite(owned, async () => {
     const result = await writeNotes(owned, owned.text);
-    if (result.kind === 'error') throw new Error(result.message);
+    if (result.kind !== 'error') return;
+    owned.error = result.message;
+    notify();
+    throw new Error(result.message);
   });
 }
 
