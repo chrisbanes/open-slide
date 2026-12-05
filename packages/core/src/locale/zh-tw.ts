@@ -156,6 +156,8 @@ export const zhTW: Locale = {
     resizeNotes: '調整演講者備忘稿大小',
     resizeCurrentSlide: '調整目前投影片大小',
     editNotes: '編輯備忘稿',
+    commentOnSlide: '評論此投影片',
+    commentAdded: '已新增評論',
     noNotesPrefix: '此投影片沒有演講備忘。在你的投影片模組中加入 ',
     noNotesSuffix: ' 即可在此查看備忘。',
     blackScreen: '黑屏',

@@ -162,6 +162,8 @@ export type Locale = {
     resizeNotes: string;
     resizeCurrentSlide: string;
     editNotes: string;
+    commentOnSlide: string;
+    commentAdded: string;
     noNotesPrefix: string;
     noNotesSuffix: string;
     blackScreen: string;

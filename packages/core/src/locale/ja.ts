@@ -157,6 +157,8 @@ export const ja: Locale = {
     resizeNotes: 'スピーカーノートのサイズを調整',
     resizeCurrentSlide: '現在のスライドのサイズを調整',
     editNotes: 'ノートを編集',
+    commentOnSlide: 'このスライドにコメント',
+    commentAdded: 'コメントを追加しました',
     noNotesPrefix: 'このスライドには発表者ノートがありません。スライドモジュールに ',
     noNotesSuffix: ' を追加するとここに表示されます。',
     blackScreen: '黒い画面',

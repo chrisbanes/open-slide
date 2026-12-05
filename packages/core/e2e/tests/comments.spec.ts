@@ -164,4 +164,23 @@ export default [One, Two] satisfies Page[];
     await expect(editorCanvas(page).getByText('First page')).toBeVisible();
     await expect(pin).toBeVisible();
   });
+
+  test('the presenter view leaves a comment on the current page', async ({ page, request }) => {
+    createdSlides.push('cm-presenter');
+    await duplicateSlide(request, 'edit-target', 'cm-presenter');
+    await page.goto('/s/cm-presenter/presenter');
+    await expect(page.getByText('Not linked')).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole('button', { name: 'Comment on this slide', exact: true }).click();
+    const composer = page.getByRole('textbox', { name: 'Comment on this slide' });
+    await expect(composer).toBeFocused();
+    await composer.fill('Tighten this slide');
+    await page.keyboard.press('ControlOrMeta+Enter');
+
+    await expect(page.getByText('Comment added')).toBeVisible();
+    await expect(composer).toHaveCount(0);
+    await expect
+      .poll(async () => payloads(await readSlideSource('cm-presenter')))
+      .toEqual([{ note: 'Tighten this slide', page: 0 }]);
+  });
 });

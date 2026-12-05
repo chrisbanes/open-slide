@@ -1,10 +1,12 @@
 import {
   AArrowDown,
   AArrowUp,
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  MessageSquarePlus,
   Pause,
   Pencil,
   Play,
@@ -23,9 +25,13 @@ import {
   useState,
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { findSlideSource } from '@/lib/inspector/fiber';
+import { useComments } from '@/lib/inspector/use-comments';
 import {
   detachNotes,
   noteStatusLabel,
@@ -38,6 +44,11 @@ import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
 import { cn, formatClock, pad2 } from '@/lib/utils';
+import {
+  CommentCardFooter,
+  CommentTextarea,
+  SendButton,
+} from '../components/inspector/comment-layer';
 import { NoteMarkdown } from '../components/note-markdown';
 import {
   createPageTimes,
@@ -1063,6 +1074,7 @@ function SpeakerNotes({
           >
             <AArrowUp className="size-4" />
           </ConsoleButton>
+          {import.meta.env.DEV && <SlideCommentButton slideId={slideId} index={index} />}
           {import.meta.env.DEV && (
             <ConsoleButton
               label={t.presenter.editNotes}
@@ -1121,6 +1133,107 @@ function SpeakerNotes({
         </p>
       )}
     </section>
+  );
+}
+
+function SlideCommentButton({ slideId, index }: { slideId: string; index: number }) {
+  const t = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <ConsoleButton
+            label={t.presenter.commentOnSlide}
+            variant="ghost"
+            size="icon-sm"
+            className={cn(open && 'bg-brand-soft text-brand hover:bg-brand-soft')}
+          />
+        }
+      >
+        <MessageSquarePlus className="size-4" />
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="end" className="dark p-0">
+        <SlideCommentComposer slideId={slideId} index={index} onDone={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// Anchors the comment to the page's largest source-tagged element, the same
+// fallback the editor's comment layer uses when nothing more specific is hit.
+function currentPageTarget(slideId: string) {
+  const root = document.querySelector<HTMLElement>('.presenter-now [data-osd-canvas]');
+  let best: { line: number; column: number } | null = null;
+  let bestArea = 0;
+  for (const el of root?.querySelectorAll<HTMLElement>('[data-slide-loc]') ?? []) {
+    const hit = findSlideSource(el, slideId, { hostOnly: true });
+    if (!hit) continue;
+    const { width, height } = hit.anchor.getBoundingClientRect();
+    if (width * height > bestArea) {
+      best = hit;
+      bestArea = width * height;
+    }
+  }
+  return best;
+}
+
+function SlideCommentComposer({
+  slideId,
+  index,
+  onDone,
+}: {
+  slideId: string;
+  index: number;
+  onDone: () => void;
+}) {
+  const t = useLocale();
+  const { add } = useComments(slideId);
+  const [text, setText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const post = async () => {
+    const trimmed = text.trim();
+    if (!trimmed || submitting) return;
+    const target = currentPageTarget(slideId);
+    if (!target) {
+      toast.error(t.inspector.commentRegionNoTarget);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await add({ line: target.line, column: target.column, text: trimmed, page: index });
+      toast.success(t.presenter.commentAdded);
+      onDone();
+    } catch (err) {
+      toast.error(`${t.inspector.commentAddFailed} ${String((err as Error).message ?? err)}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <CommentTextarea
+        ref={textareaRef}
+        autoFocus
+        aria-label={t.presenter.commentOnSlide}
+        value={text}
+        disabled={submitting}
+        onChange={(e) => setText(e.target.value)}
+        onSubmit={post}
+        placeholder={t.inspector.commentPlaceholder}
+      />
+      <CommentCardFooter>
+        <SendButton
+          icon={ArrowUp}
+          label={t.inspector.commentPost}
+          onClick={post}
+          disabled={submitting || !text.trim()}
+        />
+      </CommentCardFooter>
+    </>
   );
 }
 

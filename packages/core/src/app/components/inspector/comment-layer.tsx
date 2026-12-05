@@ -940,7 +940,7 @@ function CommentCard({
   );
 }
 
-function CommentTextarea({
+export function CommentTextarea({
   onSubmit,
   className,
   ...props
@@ -968,7 +968,7 @@ function CommentTextarea({
   );
 }
 
-function CommentCardFooter({ children }: { children: ReactNode }) {
+export function CommentCardFooter({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-2 pl-3">
       <kbd className="rounded-[4px] border border-border/70 bg-muted/60 px-1.5 py-0.5 font-mono text-[9.5px] tracking-[0.04em] text-muted-foreground">
@@ -979,7 +979,7 @@ function CommentCardFooter({ children }: { children: ReactNode }) {
   );
 }
 
-function SendButton({
+export function SendButton({
   icon: Icon,
   label,
   onClick,
