@@ -67,6 +67,32 @@ test.describe('presenter view', () => {
     await expect(popup.locator('.presenter-next .folio')).toHaveText('03');
   });
 
+  test('[click] lines split notes per build and follow the current build', async ({
+    page,
+    context,
+  }) => {
+    await openSlide(page, 'steps');
+    await enterPlayMode(page);
+
+    const popupPromise = context.waitForEvent('page');
+    await page.keyboard.press('p');
+    const popup = await popupPromise;
+    await expect(counter(popup)).toHaveAttribute('placeholder', '01', { timeout: 30_000 });
+    await popup.keyboard.press('ArrowRight');
+    await expect(counter(popup)).toHaveAttribute('placeholder', '02');
+    const current = popup.locator('div[aria-current="step"]');
+    await expect(current).toHaveText('Before any build');
+    await expect(popup.getByText('[click]')).toHaveCount(0);
+    await expect(popup.getByText('Second build note')).toBeVisible();
+
+    await popup.keyboard.press('ArrowRight');
+    await expect(current).toHaveText('First build note');
+    await popup.keyboard.press('ArrowRight');
+    await expect(current).toHaveText('Second build note');
+    await popup.keyboard.press('ArrowLeft');
+    await expect(current).toHaveText('First build note');
+  });
+
   test('panes resize by dragging, persist, and reset on double-click', async ({ page }) => {
     await page.goto('/s/alpha/presenter');
     await expect(page.getByText('Alpha speaker note')).toBeVisible({ timeout: 30_000 });

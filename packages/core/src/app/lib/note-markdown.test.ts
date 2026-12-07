@@ -4,6 +4,8 @@ import {
   type NoteInline,
   parseInline,
   parseNoteMarkdown,
+  splitNoteClicks,
+  stripNoteClicks,
 } from './note-markdown.ts';
 
 const text = (t: string): NoteInline => ({ type: 'text', text: t });
@@ -207,5 +209,29 @@ describe('parseNoteMarkdown', () => {
   it('handles empty input', () => {
     expect(parseNoteMarkdown('')).toEqual([]);
     expect(parseNoteMarkdown('\n\n')).toEqual([]);
+  });
+});
+
+describe('splitNoteClicks', () => {
+  it('returns the whole note when there are no markers', () => {
+    expect(splitNoteClicks('one\ntwo')).toEqual(['one\ntwo']);
+  });
+
+  it('splits on [click] lines, ignoring surrounding spaces and CRLF', () => {
+    expect(splitNoteClicks('intro\n[click]\nfirst\r\n  [click] \r\nsecond')).toEqual([
+      'intro\n',
+      '\nfirst\r\n',
+      '\nsecond',
+    ]);
+  });
+
+  it('leaves inline [click] text alone', () => {
+    expect(splitNoteClicks('press [click] here')).toEqual(['press [click] here']);
+  });
+});
+
+describe('stripNoteClicks', () => {
+  it('drops markers and empty sections', () => {
+    expect(stripNoteClicks('[click]\nfirst\n[click]\n\n[click]\nlast\n')).toBe('first\n\nlast');
   });
 });

@@ -186,6 +186,20 @@ function parseBlocks(lines: string[]): NoteBlock[] {
   return blocks;
 }
 
+const CLICK_MARKER = /^[^\S\n]*\[click\][^\S\n]*$/m;
+
+/** Splits notes on `[click]` lines; section `n` belongs to the page after `n` builds. */
+export function splitNoteClicks(text: string): string[] {
+  return text.split(CLICK_MARKER);
+}
+
+export function stripNoteClicks(text: string): string {
+  return splitNoteClicks(text)
+    .map((section) => section.trim())
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 export function parseNoteMarkdown(text: string): NoteBlock[] {
   return parseBlocks(hideEscapes(text).split('\n'));
 }

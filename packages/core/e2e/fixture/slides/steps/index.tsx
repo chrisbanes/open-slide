@@ -40,4 +40,9 @@ const Three: Page = () => (
   </div>
 );
 
+export const notes: (string | undefined)[] = [
+  undefined,
+  'Before any build\n[click]\nFirst build note\n[click]\nSecond build note',
+];
+
 export default [One, Two, Three] satisfies Page[];

@@ -45,6 +45,23 @@ export const notes = [
 ];
 ```
 
+On a page with [builds](/docs/primitive/step), put `[click]` on its own
+line to start the notes for the next build. The presenter view highlights the
+section for the current build and dims the rest:
+
+```tsx
+export const notes = [
+  `Open with the churn number.
+[click]
+Pause here: questions about the pricing change.
+[click]
+Hand off to Sam.`,
+];
+```
+
+The text before the first `[click]` covers the page before any build is
+revealed. PowerPoint export drops the markers.
+
 ## Time budget
 
 Plan how long each page should take and let the presenter view keep score.

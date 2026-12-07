@@ -40,9 +40,11 @@ import {
   useNotes,
 } from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
+import { splitNoteClicks } from '@/lib/note-markdown';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
+import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import { cn, formatClock, pad2 } from '@/lib/utils';
 import {
   CommentCardFooter,
@@ -448,7 +450,13 @@ export function Presenter() {
             </div>
           </div>
 
-          <SpeakerNotes slideId={slideId} index={index} note={note} onEdit={pauseForEdit} />
+          <SpeakerNotes
+            slideId={slideId}
+            index={index}
+            click={stepIndex}
+            note={note}
+            onEdit={pauseForEdit}
+          />
         </div>
       </main>
     </div>
@@ -1048,11 +1056,13 @@ const NOTES_FONT_SIZE_STORAGE_KEY = 'open-slide:presenter-notes-font-size';
 function SpeakerNotes({
   slideId,
   index,
+  click,
   note,
   onEdit,
 }: {
   slideId: string;
   index: number;
+  click: number;
   note: string | undefined;
   onEdit: () => void;
 }) {
@@ -1133,7 +1143,7 @@ function SpeakerNotes({
           onDoubleClick={import.meta.env.DEV ? () => setEditing(true) : undefined}
         >
           {shown?.trim() ? (
-            <NoteMarkdown text={shown} className="md-compact" />
+            <ClickNotes text={shown} click={click} />
           ) : (
             <span className="text-muted-foreground">
               {t.presenter.noNotesPrefix}
@@ -1160,6 +1170,39 @@ function SpeakerNotes({
         </p>
       )}
     </section>
+  );
+}
+
+function ClickNotes({ text, click }: { text: string; click: number }) {
+  const sections = splitNoteClicks(text);
+  const active = Math.min(click, sections.length - 1);
+  const listRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    listRef.current?.children[active]?.scrollIntoView({
+      block: 'nearest',
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }, [active, reducedMotion]);
+
+  if (sections.length < 2) return <NoteMarkdown text={text} className="md-compact" />;
+  return (
+    <div ref={listRef} className="flex flex-col gap-[0.65em]">
+      {sections.map((section, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: sections are positional, one per build
+          key={i}
+          aria-current={i === active ? 'step' : undefined}
+          className={cn(
+            'transition-opacity duration-200 motion-reduce:transition-none',
+            i !== active && 'opacity-40',
+          )}
+        >
+          <NoteMarkdown text={section} className="md-compact" />
+        </div>
+      ))}
+    </div>
   );
 }
 
