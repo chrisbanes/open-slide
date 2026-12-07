@@ -1133,7 +1133,7 @@ function SpeakerNotes({
           onDoubleClick={import.meta.env.DEV ? () => setEditing(true) : undefined}
         >
           {shown?.trim() ? (
-            <NoteMarkdown text={shown} />
+            <NoteMarkdown text={shown} className="md-compact" />
           ) : (
             <span className="text-muted-foreground">
               {t.presenter.noNotesPrefix}

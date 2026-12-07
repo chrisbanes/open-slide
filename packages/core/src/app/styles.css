@@ -270,6 +270,13 @@
   .md li::marker {
     color: var(--muted-foreground);
   }
+  .md.md-compact ul {
+    padding-left: 0.85em;
+  }
+  .md.md-compact ul > li::marker {
+    font-size: 0.8em;
+    color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+  }
   .md ol > li::marker {
     font-variant-numeric: tabular-nums;
   }
