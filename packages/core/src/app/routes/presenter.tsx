@@ -40,11 +40,10 @@ import {
   useNotes,
 } from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
-import { splitNoteClicks } from '@/lib/note-markdown';
+import { noteClickWindow } from '@/lib/note-markdown';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
-import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import { cn, formatClock, pad2 } from '@/lib/utils';
 import {
   CommentCardFooter,
@@ -1174,34 +1173,26 @@ function SpeakerNotes({
 }
 
 function ClickNotes({ text, click }: { text: string; click: number }) {
-  const sections = splitNoteClicks(text);
-  const active = Math.min(click, sections.length - 1);
-  const listRef = useRef<HTMLDivElement>(null);
-  const reducedMotion = usePrefersReducedMotion();
+  const sections = noteClickWindow(text, click);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = sections?.current;
 
+  // The scroll container outlives builds, so a section swap would keep the old offset.
   useEffect(() => {
-    listRef.current?.children[active]?.scrollIntoView({
-      block: 'nearest',
-      behavior: reducedMotion ? 'auto' : 'smooth',
-    });
-  }, [active, reducedMotion]);
+    if (current !== undefined) ref.current?.scrollIntoView({ block: 'start' });
+  }, [current]);
 
-  if (sections.length < 2) return <NoteMarkdown text={text} className="md-compact" />;
+  if (!sections) return <NoteMarkdown text={text} className="md-compact" />;
   return (
-    <div ref={listRef} className="flex flex-col gap-[0.65em]">
-      {sections.map((section, i) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: sections are positional, one per build
-          key={i}
-          aria-current={i === active ? 'step' : undefined}
-          className={cn(
-            'transition-opacity duration-200 motion-reduce:transition-none',
-            i !== active && 'opacity-40',
-          )}
-        >
-          <NoteMarkdown text={section} className="md-compact" />
+    <div ref={ref}>
+      <div aria-current="step">
+        <NoteMarkdown text={sections.current} className="md-compact" />
+      </div>
+      {sections.next && (
+        <div data-next-click className="mt-[0.65em] border-t border-border pt-[0.65em] opacity-40">
+          <NoteMarkdown text={sections.next} className="md-compact" />
         </div>
-      ))}
+      )}
     </div>
   );
 }

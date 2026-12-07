@@ -67,10 +67,7 @@ test.describe('presenter view', () => {
     await expect(popup.locator('.presenter-next .folio')).toHaveText('03');
   });
 
-  test('[click] lines split notes per build and follow the current build', async ({
-    page,
-    context,
-  }) => {
+  test('[click] lines show the current build and the next one', async ({ page, context }) => {
     await openSlide(page, 'steps');
     await enterPlayMode(page);
 
@@ -81,14 +78,19 @@ test.describe('presenter view', () => {
     await popup.keyboard.press('ArrowRight');
     await expect(counter(popup)).toHaveAttribute('placeholder', '02');
     const current = popup.locator('div[aria-current="step"]');
+    const next = popup.locator('[data-next-click]');
     await expect(current).toHaveText('Before any build');
+    await expect(next).toHaveText('First build note');
     await expect(popup.getByText('[click]')).toHaveCount(0);
-    await expect(popup.getByText('Second build note')).toBeVisible();
+    await expect(popup.getByText('Second build note')).toHaveCount(0);
 
     await popup.keyboard.press('ArrowRight');
     await expect(current).toHaveText('First build note');
+    await expect(next).toHaveText('Second build note');
+    await expect(popup.getByText('Before any build')).toHaveCount(0);
     await popup.keyboard.press('ArrowRight');
     await expect(current).toHaveText('Second build note');
+    await expect(next).toHaveCount(0);
     await popup.keyboard.press('ArrowLeft');
     await expect(current).toHaveText('First build note');
   });

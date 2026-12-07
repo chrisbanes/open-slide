@@ -193,6 +193,18 @@ export function splitNoteClicks(text: string): string[] {
   return text.split(CLICK_MARKER);
 }
 
+/** The section for `click` builds and the one after it, or null when the note has no markers. */
+export function noteClickWindow(
+  text: string,
+  click: number,
+): { current: string; next?: string } | null {
+  const sections = splitNoteClicks(text);
+  if (sections.length < 2) return null;
+  const active = Math.min(click, sections.length - 1);
+  const next = sections[active + 1];
+  return { current: sections[active], next: next?.trim() ? next : undefined };
+}
+
 export function stripNoteClicks(text: string): string {
   return splitNoteClicks(text)
     .map((section) => section.trim())

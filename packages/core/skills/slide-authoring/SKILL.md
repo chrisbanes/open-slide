@@ -76,7 +76,7 @@ Pause for questions before moving on.`,
 - One entry per page, same order as the `export default` array. `notes[0]` belongs to the first page.
 - Entries are **plain text** — line breaks are preserved, markdown is not rendered. Use a template literal for multi-line notes, a normal string for one-liners.
 - Use `undefined` for a page with no notes; trailing `undefined` entries can be dropped.
-- On a page with `<Step>`s, a line containing only `[click]` starts the notes for the next build; the presenter view highlights the current build's section. Text before the first `[click]` covers the page before any step is revealed.
+- On a page with `<Step>`s, a line containing only `[click]` starts the notes for the next build; the presenter view shows the current build's section with the next one dimmed below it. Text before the first `[click]` covers the page before any step is revealed.
 - When you add, remove, or reorder pages, re-align `notes` in the same edit — a shifted index silently attaches the wrong script to every page after it.
 - Write notes as something to *say*, not a summary of what's on screen: openers, transitions, numbers to cite, timing cues.
 

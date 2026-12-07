@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type NoteBlock,
   type NoteInline,
+  noteClickWindow,
   parseInline,
   parseNoteMarkdown,
   splitNoteClicks,
@@ -233,5 +234,26 @@ describe('splitNoteClicks', () => {
 describe('stripNoteClicks', () => {
   it('drops markers and empty sections', () => {
     expect(stripNoteClicks('[click]\nfirst\n[click]\n\n[click]\nlast\n')).toBe('first\n\nlast');
+  });
+});
+
+describe('noteClickWindow', () => {
+  const note = 'intro\n[click]\nfirst\n[click]\nlast';
+
+  it('returns null without markers', () => {
+    expect(noteClickWindow('one\ntwo', 0)).toBeNull();
+  });
+
+  it('pairs the current section with the next one', () => {
+    expect(noteClickWindow(note, 0)).toEqual({ current: 'intro\n', next: '\nfirst\n' });
+    expect(noteClickWindow(note, 1)).toEqual({ current: '\nfirst\n', next: '\nlast' });
+  });
+
+  it('clamps past the last section and drops a blank next section', () => {
+    expect(noteClickWindow(note, 5)).toEqual({ current: '\nlast', next: undefined });
+    expect(noteClickWindow('intro\n[click]\n  \n', 0)).toEqual({
+      current: 'intro\n',
+      next: undefined,
+    });
   });
 });
