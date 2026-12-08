@@ -1048,7 +1048,7 @@ function DeckProgress({
   );
 }
 
-const NOTES_FONT_SIZES = [11, 12, 13.5, 15, 17, 20, 24, 28];
+const NOTES_FONT_SIZES = [11, 12, 13.5, 15, 17, 20, 24, 28, 32, 36, 40];
 const NOTES_FONT_SIZE_DEFAULT_INDEX = 3;
 const NOTES_FONT_SIZE_STORAGE_KEY = 'open-slide:presenter-notes-font-size';
 
