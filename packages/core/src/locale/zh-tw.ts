@@ -523,6 +523,8 @@ export const zhTW: Locale = {
     unskipPage: '簡報時顯示',
     skippedIndicator: '簡報時略過',
     toastSkipFailed: '無法更新頁面',
+    collapseSkipped: '收合略過的頁面',
+    goToSkippedPageAria: '前往略過的第 {n} 頁',
     stepsIndicator: '有逐步揭示',
     overviewAria: '投影片總覽 (O)',
     scrollUpToCurrentPage: '向上捲動至目前的第 {n} 頁',

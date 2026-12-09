@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getCenteredThumbnailScrollTop,
   getThumbnailOffscreenDirection,
+  getVisibleRowRange,
 } from './thumbnail-rail-scroll';
 
 describe('getThumbnailOffscreenDirection', () => {
@@ -56,5 +57,24 @@ describe('getCenteredThumbnailScrollTop', () => {
         topInset: 40,
       }),
     ).toBe(0);
+  });
+});
+
+describe('getVisibleRowRange', () => {
+  // Rows 1-3 are collapsed to 10px between 100px rows.
+  const tops = [0, 100, 110, 120, 130, 230];
+
+  it('finds the rows under the viewport with overscan', () => {
+    expect(getVisibleRowRange(0, 50, tops, 0)).toEqual({ start: 0, end: 1 });
+    expect(getVisibleRowRange(105, 20, tops, 0)).toEqual({ start: 1, end: 4 });
+    expect(getVisibleRowRange(105, 20, tops, 1)).toEqual({ start: 0, end: 5 });
+  });
+
+  it('clamps past the end of the list', () => {
+    expect(getVisibleRowRange(200, 500, tops, 2)).toEqual({ start: 2, end: 5 });
+  });
+
+  it('is empty for no rows', () => {
+    expect(getVisibleRowRange(0, 100, [0], 2)).toEqual({ start: 0, end: 0 });
   });
 });

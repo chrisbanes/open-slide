@@ -526,6 +526,8 @@ export const en: Locale = {
     unskipPage: 'Show in presentation',
     skippedIndicator: 'Skipped in presentation',
     toastSkipFailed: 'Could not update page',
+    collapseSkipped: 'Collapse skipped pages',
+    goToSkippedPageAria: 'Go to skipped page {n}',
     stepsIndicator: 'Has step-by-step reveals',
     overviewAria: 'Slide overview (O)',
     scrollUpToCurrentPage: 'Scroll up to current page {n}',

@@ -531,6 +531,8 @@ export const es: Locale = {
     unskipPage: 'Mostrar en la presentación',
     skippedIndicator: 'Se omite en la presentación',
     toastSkipFailed: 'No se pudo actualizar la página',
+    collapseSkipped: 'Contraer páginas omitidas',
+    goToSkippedPageAria: 'Ir a la página omitida {n}',
     stepsIndicator: 'Tiene revelado por pasos',
     overviewAria: 'Vista general (O)',
     scrollUpToCurrentPage: 'Subir hasta la página actual {n}',

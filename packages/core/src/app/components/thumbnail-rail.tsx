@@ -24,6 +24,7 @@ import {
   Eye,
   EyeOff,
   Grid2x2,
+  ListFilter,
   ListOrdered,
   type LucideIcon,
   Plus,
@@ -56,6 +57,7 @@ import { SafePage } from './slide-error';
 import {
   getCenteredThumbnailScrollTop,
   getThumbnailOffscreenDirection,
+  getVisibleRowRange,
   type ThumbnailOffscreenDirection,
 } from './thumbnail-rail-scroll';
 
@@ -124,6 +126,17 @@ const HORIZONTAL_LABEL_HEIGHT = 12;
 const HORIZONTAL_LABEL_GAP = 6;
 const VERTICAL_THUMB_PADDING_Y = 12;
 const VERTICAL_THUMB_GAP = 8;
+const COLLAPSED_ROW_HEIGHT = 14;
+const HIDE_SKIPPED_STORAGE_KEY = 'open-slide:rail-hide-skipped';
+
+function readHideSkipped(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_SKIPPED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 const VIRTUAL_OVERSCAN = 2;
 
 export const ThumbnailRail = memo(function ThumbnailRail({
@@ -187,6 +200,25 @@ export const ThumbnailRail = memo(function ThumbnailRail({
   const scale = thumbWidth / CANVAS_WIDTH;
   const height = CANVAS_HEIGHT * scale;
   const rowHeight = height + VERTICAL_THUMB_PADDING_Y + VERTICAL_THUMB_GAP;
+  const [hideSkipped, setHideSkipped] = useState(readHideSkipped);
+  const toggleHideSkipped = () => {
+    const next = !hideSkipped;
+    setHideSkipped(next);
+    try {
+      window.localStorage.setItem(HIDE_SKIPPED_STORAGE_KEY, next ? '1' : '0');
+    } catch {}
+  };
+  const hasSkipped = skipped?.some((s) => s === true) ?? false;
+  const collapseSkipped = hideSkipped && hasSkipped;
+  // rowTops[i] is where row i starts; rowTops[pages.length] is the list height.
+  const rowTops = useMemo(() => {
+    const tops = [0];
+    for (let i = 0; i < pages.length; i++) {
+      const collapsed = collapseSkipped && skipped?.[i] === true;
+      tops.push(tops[i] + (collapsed ? COLLAPSED_ROW_HEIGHT : rowHeight));
+    }
+    return tops;
+  }, [collapseSkipped, pages.length, rowHeight, skipped]);
 
   const scrollToCurrent = useCallback(
     (focusCurrent: boolean) => {
@@ -197,18 +229,18 @@ export const ThumbnailRail = memo(function ThumbnailRail({
       focusCurrentAfterScrollRef.current = focusCurrent;
       const clampedCurrent = Math.min(Math.max(current, 0), pages.length - 1);
       const topInset = root.offsetTop;
-      const itemTop = topInset + clampedCurrent * rowHeight;
+      const itemTop = topInset + rowTops[clampedCurrent];
       viewport.scrollTo({
         top: getCenteredThumbnailScrollTop({
           itemTop,
-          itemHeight: rowHeight,
+          itemHeight: rowTops[clampedCurrent + 1] - rowTops[clampedCurrent],
           viewportHeight: viewport.clientHeight,
           topInset,
         }),
         behavior: scrollBehavior(),
       });
     },
-    [current, pages.length, rowHeight],
+    [current, pages.length, rowTops],
   );
 
   useEffect(() => {
@@ -267,6 +299,7 @@ export const ThumbnailRail = memo(function ThumbnailRail({
         total={pages.length}
         active={active}
         skipped={skipped?.[i] === true}
+        collapsed={collapseSkipped && skipped?.[i] === true}
         page={PageComp}
         design={design}
         scale={scale}
@@ -282,6 +315,7 @@ export const ThumbnailRail = memo(function ThumbnailRail({
     ),
     [
       actions,
+      collapseSkipped,
       design,
       height,
       moduleTransition,
@@ -324,6 +358,31 @@ export const ThumbnailRail = memo(function ThumbnailRail({
         <span className="eyebrow">{t.thumbnailRail.pages}</span>
         <div className="flex items-center gap-1.5">
           <span className="folio">{pad2(pages.length)}</span>
+          {hasSkipped && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={toggleHideSkipped}
+                    aria-label={t.thumbnailRail.collapseSkipped}
+                    aria-pressed={hideSkipped}
+                    className={cn(
+                      'flex size-5 items-center justify-center rounded-[3px] outline-none',
+                      'motion-safe:transition-colors hover:bg-muted hover:text-foreground',
+                      'focus-visible:ring-1 focus-visible:ring-brand',
+                      hideSkipped ? 'bg-muted text-brand' : 'text-muted-foreground/70',
+                    )}
+                  >
+                    <ListFilter className="size-3.5" strokeWidth={1.75} />
+                  </button>
+                }
+              />
+              <TooltipContent side="bottom" sideOffset={6}>
+                {t.thumbnailRail.collapseSkipped}
+              </TooltipContent>
+            </Tooltip>
+          )}
           {actions && (
             <Tooltip>
               <TooltipTrigger
@@ -380,7 +439,7 @@ export const ThumbnailRail = memo(function ThumbnailRail({
       <VirtualThumbList
         pages={pages}
         current={current}
-        rowHeight={rowHeight}
+        rowTops={rowTops}
         activeRef={activeRef}
         onScrollElementsChange={setVerticalScrollElements}
         onScrollInteraction={cancelPendingFocus}
@@ -478,9 +537,10 @@ function CurrentThumbnailButton({
   );
 }
 
-function thumbButtonClass(active: boolean): string {
+function thumbButtonClass(active: boolean, collapsed = false): string {
   return cn(
-    'group/thumb flex w-full items-start gap-2.5 rounded-[6px] p-1.5 text-left outline-none motion-safe:transition-[background-color,scale] motion-safe:duration-100',
+    'group/thumb flex w-full rounded-[6px] text-left outline-none motion-safe:transition-[background-color,scale] motion-safe:duration-100',
+    collapsed ? 'h-2.5 items-center pr-1.5 pl-[44px]' : 'items-start gap-2.5 p-1.5',
     'hover:bg-muted/60 active:scale-[0.985]',
     'focus-visible:ring-1 focus-visible:ring-brand focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar',
     active && 'bg-muted',
@@ -706,7 +766,7 @@ const HorizontalThumb = memo(function HorizontalThumb({
 function VirtualThumbList({
   pages,
   current,
-  rowHeight,
+  rowTops,
   activeRef,
   onScrollElementsChange,
   onScrollInteraction,
@@ -715,7 +775,7 @@ function VirtualThumbList({
 }: {
   pages: Page[];
   current: number;
-  rowHeight: number;
+  rowTops: number[];
   activeRef: React.MutableRefObject<HTMLButtonElement | null>;
   onScrollElementsChange: (viewport: HTMLElement | null, root: HTMLDivElement | null) => void;
   onScrollInteraction: () => void;
@@ -731,7 +791,7 @@ function VirtualThumbList({
     const root = rootRef.current;
     if (!viewport || !root) return;
     const scrollTop = Math.max(0, viewport.scrollTop - root.offsetTop);
-    const next = getVisibleRange(scrollTop, pages.length, viewport.clientHeight, rowHeight);
+    const next = getVisibleRowRange(scrollTop, viewport.clientHeight, rowTops, VIRTUAL_OVERSCAN);
     setRange((prev) => (sameRange(prev, next) ? prev : next));
 
     if (pages.length <= 0) {
@@ -740,16 +800,15 @@ function VirtualThumbList({
     }
 
     const clampedCurrent = Math.min(Math.max(current, 0), pages.length - 1);
-    const itemTop = root.offsetTop + clampedCurrent * rowHeight;
     onCurrentPositionChange(
       getThumbnailOffscreenDirection({
-        itemTop,
-        itemBottom: itemTop + rowHeight,
+        itemTop: root.offsetTop + rowTops[clampedCurrent],
+        itemBottom: root.offsetTop + rowTops[clampedCurrent + 1],
         visibleTop: viewport.scrollTop + root.offsetTop,
         visibleBottom: viewport.scrollTop + viewport.clientHeight,
       }),
     );
-  }, [current, onCurrentPositionChange, pages.length, rowHeight]);
+  }, [current, onCurrentPositionChange, pages.length, rowTops]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -793,8 +852,8 @@ function VirtualThumbList({
 
     if (pages.length <= 0) return;
     const clampedCurrent = Math.min(Math.max(current, 0), pages.length - 1);
-    const top = root.offsetTop + clampedCurrent * rowHeight;
-    const bottom = top + rowHeight;
+    const top = root.offsetTop + rowTops[clampedCurrent];
+    const bottom = root.offsetTop + rowTops[clampedCurrent + 1];
     const viewportTop = viewport.scrollTop + root.offsetTop;
     const viewportBottom = viewport.scrollTop + viewport.clientHeight;
 
@@ -809,7 +868,7 @@ function VirtualThumbList({
         behavior: scrollBehavior(),
       });
     }
-  }, [activeRef, current, pages.length, rowHeight]);
+  }, [activeRef, current, pages.length, rowTops]);
 
   const visibleRange = clampVisibleRange(range, current, pages.length);
   const visible = [];
@@ -818,7 +877,7 @@ function VirtualThumbList({
       <div
         key={i}
         className="absolute right-0 left-0"
-        style={{ top: i * rowHeight, height: rowHeight }}
+        style={{ top: rowTops[i], height: rowTops[i + 1] - rowTops[i] }}
       >
         {renderThumb(pages[i], i, i === current)}
       </div>,
@@ -826,7 +885,7 @@ function VirtualThumbList({
   }
 
   return (
-    <div ref={rootRef} className="relative" style={{ height: pages.length * rowHeight }}>
+    <div ref={rootRef} className="relative" style={{ height: rowTops[pages.length] }}>
       {visible}
     </div>
   );
@@ -878,6 +937,7 @@ const VerticalThumb = memo(function VerticalThumb({
   total,
   active,
   skipped,
+  collapsed,
   page,
   design,
   scale,
@@ -894,6 +954,7 @@ const VerticalThumb = memo(function VerticalThumb({
   total: number;
   active: boolean;
   skipped: boolean;
+  collapsed: boolean;
   page: Page;
   design?: DesignSystem;
   scale: number;
@@ -907,10 +968,21 @@ const VerticalThumb = memo(function VerticalThumb({
   onArrowKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => void;
 }) {
   const t = useLocale();
-  const ariaLabel = format(t.thumbnailRail.goToPageAria, { n: index + 1 });
+  const ariaLabel = format(
+    collapsed ? t.thumbnailRail.goToSkippedPageAria : t.thumbnailRail.goToPageAria,
+    { n: index + 1 },
+  );
   const select = () => onSelect(index);
   const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => onArrowKeyDown(event, index);
-  const inner = (
+  const inner = collapsed ? (
+    <span
+      aria-hidden
+      className={cn(
+        'h-px flex-1',
+        active ? 'bg-brand' : 'bg-muted-foreground/35 group-hover/thumb:bg-muted-foreground/60',
+      )}
+    />
+  ) : (
     <ThumbContents
       index={index}
       total={total}
@@ -929,6 +1001,7 @@ const VerticalThumb = memo(function VerticalThumb({
     <SortableThumb
       index={index}
       active={active}
+      collapsed={collapsed}
       activeRef={active ? activeRef : undefined}
       onSelect={select}
       onArrowKeyDown={onKeyDown}
@@ -944,7 +1017,7 @@ const VerticalThumb = memo(function VerticalThumb({
       onKeyDown={onKeyDown}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}
-      className={thumbButtonClass(active)}
+      className={thumbButtonClass(active, collapsed)}
     >
       {inner}
     </button>
@@ -1178,6 +1251,7 @@ function SortableRail({
 function SortableThumb({
   index,
   active,
+  collapsed,
   activeRef,
   onSelect,
   onArrowKeyDown,
@@ -1187,6 +1261,7 @@ function SortableThumb({
 }: {
   index: number;
   active: boolean;
+  collapsed: boolean;
   activeRef: React.MutableRefObject<HTMLButtonElement | null> | undefined;
   onSelect: () => void;
   onArrowKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
@@ -1223,7 +1298,7 @@ function SortableThumb({
         touchAction: 'none',
       }}
       className={cn(
-        thumbButtonClass(active),
+        thumbButtonClass(active, collapsed),
         isDragging && 'z-10 cursor-grabbing opacity-60 shadow-edge ring-1 ring-brand',
       )}
       {...attributes}

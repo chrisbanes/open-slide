@@ -532,6 +532,8 @@ export const ja: Locale = {
     unskipPage: 'プレゼンで表示',
     skippedIndicator: 'プレゼンでスキップ中',
     toastSkipFailed: 'ページを更新できませんでした',
+    collapseSkipped: 'スキップしたページを折りたたむ',
+    goToSkippedPageAria: 'スキップしたページ {n} へ移動',
     stepsIndicator: 'ステップ表示あり',
     overviewAria: 'スライド一覧 (O)',
     scrollUpToCurrentPage: '上にスクロールして現在のページ {n} へ移動',

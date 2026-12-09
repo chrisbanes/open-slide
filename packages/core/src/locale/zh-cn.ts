@@ -523,6 +523,8 @@ export const zhCN: Locale = {
     unskipPage: '演示时显示',
     skippedIndicator: '演示时跳过',
     toastSkipFailed: '无法更新页面',
+    collapseSkipped: '折叠跳过的页面',
+    goToSkippedPageAria: '前往跳过的第 {n} 页',
     stepsIndicator: '有逐步揭示',
     overviewAria: '幻灯片总览 (O)',
     scrollUpToCurrentPage: '向上滚动至当前第 {n} 页',

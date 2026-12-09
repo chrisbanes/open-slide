@@ -550,6 +550,9 @@ export type Locale = {
     unskipPage: string;
     skippedIndicator: string;
     toastSkipFailed: string;
+    collapseSkipped: string;
+    /** template: "Go to skipped page {n}" */
+    goToSkippedPageAria: string;
     stepsIndicator: string;
     overviewAria: string;
     /** template: "Scroll up to current page {n}" */
