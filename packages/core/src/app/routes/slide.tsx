@@ -226,6 +226,10 @@ export function Slide() {
     },
     [prefersReducedMotion],
   );
+  const presentWithPresenter = useCallback(() => {
+    if (slideId) openPresenterWindow(slideId);
+    present('fullscreen');
+  }, [slideId, present]);
   const exitPresent = useCallback(() => {
     setPlayMode(null);
     if (!prefersReducedMotion) setCurtain('leaving');
@@ -516,8 +520,7 @@ export function Slide() {
       } else if (e.key === 'Enter') {
         present('window');
       } else if (e.key === 'p' || e.key === 'P') {
-        if (slideId) openPresenterWindow(slideId);
-        present('window');
+        presentWithPresenter();
       } else if (import.meta.env.DEV && (e.key === 'd' || e.key === 'D')) {
         setDesignOpen((v) => !v);
       } else if (import.meta.env.DEV && (e.key === 'a' || e.key === 'A')) {
@@ -526,7 +529,7 @@ export function Slide() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, goTo, playMode, curtain, slideId, overviewOpen, toggleAgent, present]);
+  }, [index, goTo, playMode, curtain, overviewOpen, toggleAgent, present, presentWithPresenter]);
 
   if (error && !slide) {
     return (
@@ -998,12 +1001,7 @@ export function Slide() {
                           {t.slide.presentFullscreen}
                           <DropdownMenuShortcut>F</DropdownMenuShortcut>
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => {
-                            if (slideId) openPresenterWindow(slideId);
-                            present('window');
-                          }}
-                        >
+                        <DropdownMenuItem onClick={presentWithPresenter}>
                           <MonitorSpeaker />
                           {t.slide.presentPresenter}
                           <DropdownMenuShortcut>P</DropdownMenuShortcut>
@@ -1150,10 +1148,7 @@ export function Slide() {
               handlers={{
                 onPresentWindow: () => present('window'),
                 onPresentFullscreen: () => present('fullscreen'),
-                onPresenterView: () => {
-                  if (slideId) openPresenterWindow(slideId);
-                  present('window');
-                },
+                onPresenterView: presentWithPresenter,
                 onCopyLink: copyLink,
                 onCopyEmbedLink: copyEmbedLink,
                 onCopyEmbedCode: copyEmbedCode,
