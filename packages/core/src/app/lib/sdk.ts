@@ -19,6 +19,8 @@ export type SlideModule = {
   notes?: (string | undefined)[];
   // Seconds budgeted per page, index-aligned with `default`.
   durations?: (number | undefined)[];
+  // Pages present mode steps over, index-aligned with `default`.
+  skipped?: (boolean | undefined)[];
   transition?: SlideTransition;
 };
 

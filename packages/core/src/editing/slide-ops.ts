@@ -356,9 +356,12 @@ export function updateMetaTitleInSource(source: string, title: string): string |
 
 type ArrayElementRange = { start: number; end: number };
 
-function findDefaultExportArray(
-  source: string,
-): { elements: ArrayElementRange[]; arrayStart: number; arrayEnd: number } | null {
+function findDefaultExportArray(source: string): {
+  elements: ArrayElementRange[];
+  arrayStart: number;
+  arrayEnd: number;
+  statementStart: number;
+} | null {
   let ast: unknown;
   try {
     ast = babelParse(source, {
@@ -385,7 +388,7 @@ function findDefaultExportArray(
       if (!el || typeof el.start !== 'number' || typeof el.end !== 'number') return null;
       elements.push({ start: el.start as number, end: el.end as number });
     }
-    return { elements, arrayStart, arrayEnd };
+    return { elements, arrayStart, arrayEnd, statementStart: node.start as number };
   }
   return null;
 }
@@ -453,7 +456,7 @@ export function reorderDefaultExportPagesInSource(source: string, order: number[
 
 // Module exports that hold one entry per page, index-aligned with
 // `export default [...]`, and must follow every page reorder/delete/duplicate.
-export const PAGE_ALIGNED_EXPORTS = ['notes', 'durations'] as const;
+export const PAGE_ALIGNED_EXPORTS = ['notes', 'durations', 'skipped'] as const;
 export type PageAlignedExport = (typeof PAGE_ALIGNED_EXPORTS)[number];
 
 // Every comment in the array belongs to an entry so a rebuild never drops
@@ -672,6 +675,35 @@ export function insertPageAlignedElementInSource(
   if (index >= entries.length) return source;
   const next = entries.slice();
   next.splice(index, 0, EMPTY_ENTRY);
+  return rebuildPageAlignedArray(source, found, next, found.tail);
+}
+
+/**
+ * Mark or unmark the page at `index` as skipped in `export const skipped`,
+ * creating the export just above `export default` when it doesn't exist.
+ * Returns `null` when the index is past the last page or either export has
+ * an unexpected shape.
+ */
+export function setPageSkippedInSource(
+  source: string,
+  index: number,
+  skipped: boolean,
+): string | null {
+  if (!Number.isInteger(index) || index < 0) return null;
+  const pages = findDefaultExportArray(source);
+  if (!pages || index >= pages.elements.length) return null;
+  const found = findPageAlignedArray(source, 'skipped');
+  if (found === 'invalid') return null;
+  const text = skipped ? 'true' : 'undefined';
+  if (found === null) {
+    if (!skipped) return source;
+    const items = [...Array.from({ length: index }, () => 'undefined'), text];
+    const block = `export const skipped: (boolean | undefined)[] = [\n${items.map((s) => `  ${s},`).join('\n')}\n];\n\n`;
+    return source.slice(0, pages.statementStart) + block + source.slice(pages.statementStart);
+  }
+  const next = found.entries.slice();
+  while (next.length <= index) next.push(EMPTY_ENTRY);
+  next[index] = { ...next[index], text };
   return rebuildPageAlignedArray(source, found, next, found.tail);
 }
 

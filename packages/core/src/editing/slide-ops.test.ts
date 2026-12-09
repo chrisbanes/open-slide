@@ -12,6 +12,7 @@ import {
   renameSlideDir,
   reorderDefaultExportPagesInSource,
   reorderPageAlignedArrayInSource,
+  setPageSkippedInSource,
   slugifyTitle,
   updateMetaTitleInSource,
   validateSlideName,
@@ -765,5 +766,57 @@ describe('duplicatePageAlignedElementInSource', () => {
     expect(out).toContain(
       'export const durations = [\n  // Part 1\n  30, // Cover\n  30, // Cover\n];',
     );
+  });
+});
+
+describe('setPageSkippedInSource', () => {
+  const deck = `const A = () => null;
+const B = () => null;
+const C = () => null;
+
+export default [A, B, C];
+`;
+
+  it('creates the export above the default export when marking a page', () => {
+    expect(setPageSkippedInSource(deck, 1, true)).toBe(`const A = () => null;
+const B = () => null;
+const C = () => null;
+
+export const skipped: (boolean | undefined)[] = [
+  undefined,
+  true,
+];
+
+export default [A, B, C];
+`);
+  });
+
+  it('leaves the source alone when unmarking without an export', () => {
+    expect(setPageSkippedInSource(deck, 1, false)).toBe(deck);
+  });
+
+  it('updates an existing export, keeping comments and trimming the tail', () => {
+    const source = `export const skipped = [
+  true, // Intro
+  true,
+];
+export default [A, B, C];
+`;
+    expect(setPageSkippedInSource(source, 1, false)).toBe(`export const skipped = [
+  true, // Intro
+];
+export default [A, B, C];
+`);
+    expect(setPageSkippedInSource(source, 2, true)).toBe(`export const skipped = [
+  true, // Intro
+  true,
+  true,
+];
+export default [A, B, C];
+`);
+  });
+
+  it('rejects an index past the last page', () => {
+    expect(setPageSkippedInSource(deck, 3, true)).toBeNull();
   });
 });

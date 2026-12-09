@@ -14,6 +14,7 @@ import {
   resolveSlideEntry,
   rmSlideDir,
   SLIDE_ID_RE,
+  setPageSkippedInSource,
   updateMetaTitleInSource,
   validateSlideName,
 } from '../../editing/slide-ops.ts';
@@ -29,6 +30,7 @@ import { type ApiContext, json, readBody } from './context.ts';
 // DELETE /__slides/:id/pages/:i           remove page → { layout }
 // POST   /__slides/:id/pages/:i/duplicate duplicate page → { layout }
 // POST   /__slides/:id/pages/:i/add       add an empty page after page i → { layout }
+// PUT    /__slides/:id/pages/:i/skip      mark page skipped in present mode { skipped: boolean }
 // POST   /__slides/:id/duplicate          duplicate slide directory { newId? }
 // PATCH  /__slides/:id                    rename slide (writes meta.title)
 // DELETE /__slides/:id                    delete slide directory + folder assignment
@@ -145,16 +147,34 @@ export function registerSlideRoutes(server: ViteDevServer, ctx: ApiContext): voi
         const isDelete = method === 'DELETE' && !op;
         const isDuplicate = method === 'POST' && op === 'duplicate';
         const isAdd = method === 'POST' && op === 'add';
-        if (!isDelete && !isDuplicate && !isAdd) return next();
-        const requestCheck = validateMutationRequest(req);
+        const isSkip = method === 'PUT' && op === 'skip';
+        if (!isDelete && !isDuplicate && !isAdd && !isSkip) return next();
+        const requestCheck = validateMutationRequest(req, { requireJsonBody: isSkip });
         if (!requestCheck.ok) {
           return json(res, requestCheck.status, { error: requestCheck.error });
+        }
+        let skipped = false;
+        if (isSkip) {
+          const body = (await readBody(req)) as { skipped?: unknown };
+          if (typeof body.skipped !== 'boolean')
+            return json(res, 400, { error: 'invalid skipped' });
+          skipped = body.skipped;
         }
 
         const entry = resolveSlideEntry(ctx.slidesRoot, slideId);
         if (!entry) return json(res, 400, { error: 'invalid slideId' });
 
         const result = await editSlideSource(entry, (source) => {
+          if (isSkip) {
+            const updated = setPageSkippedInSource(source, pageIndex, skipped);
+            if (updated !== null) return { ok: true, source: updated };
+            return {
+              ok: false,
+              status: 422,
+              error:
+                'could not skip page — index out of range, or the default export or `skipped` export has an unexpected shape',
+            };
+          }
           if (!isDelete) {
             const updated = isAdd
               ? addPageInSource(source, pageIndex)

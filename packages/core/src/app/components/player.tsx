@@ -5,6 +5,7 @@ import { useWheelPageNavigation } from '@/lib/use-wheel-page-navigation';
 import { cn } from '@/lib/utils';
 import type { DesignSystem } from '../lib/design';
 import type { Page } from '../lib/sdk';
+import { nextShownPage } from '../lib/skipped';
 import type { EntryDirection, StepAggregate, StepController } from '../lib/step-context';
 import type { SlideTransition } from '../lib/transition';
 import { useIsMobile } from '../lib/use-is-mobile';
@@ -41,6 +42,8 @@ const MOBILE_CHROME_HIDE_MS = 2200;
 
 type Props = {
   pages: Page[];
+  // Pages that next/prev, Home and End step over.
+  skipped?: (boolean | undefined)[];
   design?: DesignSystem;
   transition?: SlideTransition;
   index: number;
@@ -62,6 +65,7 @@ type Props = {
 
 export function Player({
   pages,
+  skipped,
   design,
   transition,
   index,
@@ -119,8 +123,10 @@ export function Player({
   const windowedRef = useRef(windowed);
   windowedRef.current = windowed;
 
-  const canPrev = index > 0;
-  const canNext = index < pages.length - 1;
+  const prevIndex = nextShownPage(skipped, index, -1, pages.length);
+  const nextIndex = nextShownPage(skipped, index, 1, pages.length);
+  const canPrev = prevIndex >= 0;
+  const canNext = nextIndex >= 0;
 
   // Stepping past either end nudges the slide like a rubber band so the
   // press visibly registered; past the last slide a hint says how to leave.
@@ -159,9 +165,11 @@ export function Player({
   // Every navigation funnels through here so entryDirection is settled
   // synchronously, before the incoming page's <Steps> reads it on mount.
   const handleIndexChange = useCallback(
-    (next: number) => {
+    (next: number, direction?: EntryDirection) => {
       const delta = next - index;
-      setEntryDirection(delta === 1 ? 'forward' : delta === -1 ? 'backward' : 'jump');
+      setEntryDirection(
+        direction ?? (delta === 1 ? 'forward' : delta === -1 ? 'backward' : 'jump'),
+      );
       onIndexChange(next);
     },
     [index, onIndexChange],
@@ -187,14 +195,14 @@ export function Player({
 
   const goPrev = useCallback(() => {
     if (stepControllerRef.current?.retreat()) return;
-    if (index > 0) handleIndexChange(index - 1);
+    if (prevIndex >= 0) handleIndexChange(prevIndex, 'backward');
     else bumpEdge('start');
-  }, [index, handleIndexChange, bumpEdge]);
+  }, [prevIndex, handleIndexChange, bumpEdge]);
   const goNext = useCallback(() => {
     if (stepControllerRef.current?.advance()) return;
-    if (index < pages.length - 1) handleIndexChange(index + 1);
+    if (nextIndex >= 0) handleIndexChange(nextIndex, 'forward');
     else bumpEdge('end');
-  }, [index, pages.length, handleIndexChange, bumpEdge]);
+  }, [nextIndex, handleIndexChange, bumpEdge]);
 
   const overlayActive = controls && (overviewOpen || helpOpen);
   const overlayActiveRef = useRef(overlayActive);
@@ -419,12 +427,13 @@ export function Player({
       }
       if (e.key === 'Home') {
         setKeyboardDriven(true);
-        handleIndexChange(0);
+        handleIndexChange(Math.max(0, nextShownPage(skipped, -1, 1, pages.length)));
         return;
       }
       if (e.key === 'End') {
         setKeyboardDriven(true);
-        handleIndexChange(pages.length - 1);
+        const last = nextShownPage(skipped, pages.length, -1, pages.length);
+        handleIndexChange(last >= 0 ? last : pages.length - 1);
         return;
       }
 
@@ -467,6 +476,7 @@ export function Player({
     goPrev,
     handleIndexChange,
     pages.length,
+    skipped,
     slideId,
   ]);
 

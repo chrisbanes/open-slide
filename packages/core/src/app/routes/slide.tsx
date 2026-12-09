@@ -442,16 +442,37 @@ export function Slide() {
     [slideId, changePages, t.thumbnailRail],
   );
 
+  const skippedPages = slide?.skipped;
+  const toggleSkipPage = useCallback(
+    async (i: number) => {
+      try {
+        const res = await fetch(`/__slides/${encodeURIComponent(slideId)}/pages/${i}/skip`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ skipped: skippedPages?.[i] !== true }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(body.error ?? `HTTP ${res.status}`);
+        }
+      } catch (err) {
+        toast.error(`${t.thumbnailRail.toastSkipFailed}: ${String((err as Error).message ?? err)}`);
+      }
+    },
+    [slideId, skippedPages, t.thumbnailRail],
+  );
+
   const thumbnailActions = useMemo<ThumbnailActions | undefined>(
     () =>
       import.meta.env.DEV
         ? {
             onAdd: addPage,
             onDuplicate: duplicatePage,
+            onToggleSkip: toggleSkipPage,
             onDelete: deletePage,
           }
         : undefined,
-    [addPage, duplicatePage, deletePage],
+    [addPage, duplicatePage, toggleSkipPage, deletePage],
   );
 
   useEffect(() => {
@@ -536,6 +557,7 @@ export function Slide() {
       <>
         <Player
           pages={presented.pages}
+          skipped={presented.slide.skipped}
           design={presented.slide.design}
           transition={presented.slide.transition}
           index={presented.index}
@@ -637,6 +659,7 @@ export function Slide() {
     return (
       <Player
         pages={pages}
+        skipped={slide.skipped}
         design={slide.design}
         transition={slide.transition}
         index={index}
@@ -1012,6 +1035,7 @@ export function Slide() {
                   {!isMobile && (
                     <ResizableRail
                       pages={pages}
+                      skipped={slide.skipped}
                       design={slide.design}
                       current={index}
                       onSelect={goTo}
@@ -1061,6 +1085,7 @@ export function Slide() {
                     >
                       <ThumbnailRail
                         pages={pages}
+                        skipped={slide.skipped}
                         design={slide.design}
                         current={index}
                         onSelect={goTo}
@@ -1157,6 +1182,7 @@ const MAX_RAIL_WIDTH = 480;
 
 const ResizableRail = memo(function ResizableRail(props: {
   pages: SlideModule['default'];
+  skipped?: SlideModule['skipped'];
   design?: SlideModule['design'];
   current: number;
   onSelect: (i: number) => void;

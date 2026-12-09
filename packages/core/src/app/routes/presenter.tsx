@@ -41,6 +41,7 @@ import {
 } from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
 import { noteClickWindow } from '@/lib/note-markdown';
+import { nextShownPage } from '@/lib/skipped';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
@@ -267,9 +268,10 @@ export function Presenter() {
 
   const buildsLeft = stepCount - stepIndex;
   const stepsRemaining = buildsLeft > 0;
-  const hasNextSlide = index < total - 1;
+  const nextSlideIndex = nextShownPage(slide.skipped, index, 1, total);
+  const hasNextSlide = nextSlideIndex >= 0;
   const hasNext = stepsRemaining || hasNextSlide;
-  const nextPageIndex = stepsRemaining ? index : Math.min(total - 1, index + 1);
+  const nextPageIndex = stepsRemaining || !hasNextSlide ? index : nextSlideIndex;
   const nextRevealed = stepsRemaining ? stepIndex + 1 : 0;
 
   const CurrentPage = pages[index];
@@ -309,7 +311,11 @@ export function Presenter() {
         onSwitchDeck={switchDeck}
         scheduleDelta={
           slide.durations && (
-            <ScheduleDelta pageTimes={pageTimes} durations={slide.durations} index={index} />
+            <ScheduleDelta
+              pageTimes={pageTimes}
+              durations={slide.durations.map((d, i) => (slide.skipped?.[i] ? undefined : d))}
+              index={index}
+            />
           )
         }
       />

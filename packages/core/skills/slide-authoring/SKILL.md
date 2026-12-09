@@ -92,6 +92,10 @@ export const durations: (number | undefined)[] = [30, undefined, 120];
 - Only add it when the user asks for timing / pacing, or gives a total talk length to split across pages.
 - Re-align it together with `notes` whenever pages are added, removed, or reordered.
 
+## Skipped pages (`skipped` export)
+
+An optional `skipped` export marks pages that present mode steps over, index-aligned like `notes`: `export const skipped: (boolean | undefined)[] = [undefined, true];`. Only add it when the user asks to hide or skip a page in the talk; keep it aligned with `notes` when pages move.
+
 ## Editing an existing slide
 
 A finished slide commonly runs 1000–1800 lines. When you only need to touch one page, **don't read the whole file** — locate the page first, then read just that range:

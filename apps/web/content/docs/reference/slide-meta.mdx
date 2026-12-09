@@ -78,6 +78,16 @@ export const durations: (number | undefined)[] = [
 ];
 ```
 
+## `skipped` (optional)
+
+Pages to leave out of the talk, index-aligned with the page array. Present
+mode steps over pages marked `true` — see
+[Present mode](/docs/core-feature/present-mode#skipping-pages).
+
+```ts
+export const skipped: (boolean | undefined)[] = [undefined, true];
+```
+
 ## `transition` (optional)
 
 A module-level `SlideTransition` becomes the default animation between every

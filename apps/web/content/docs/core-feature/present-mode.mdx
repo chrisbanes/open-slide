@@ -86,12 +86,26 @@ back, so stepping backward to revisit a slide doesn't restart its budget.
 The top bar also shows an overall schedule readout — **Ahead by 00:40**,
 **Behind by 01:20**, or **On schedule**. It compares the budgets of the pages
 before the current one against the time you actually spent, so overrunning one
-page and making it up on the next nets out. Skipping a page counts its whole
+page and making it up on the next nets out. Jumping past a page counts its whole
 budget as time saved, and the current page counts against you as soon as it
-runs over. Pages without a budget don't count.
+runs over. Pages without a budget, and pages marked skipped, don't count.
 
 **Reset** in the presenter view restarts the elapsed clock and every page
 timer on both windows — handy between rehearsal runs.
+
+## Skipping pages
+
+Right-click a page in the thumbnail rail and choose **Skip in presentation**
+to keep it in the deck but leave it out of the talk. Skipped pages are dimmed
+in the rail; in present mode, next, previous, Home, and End step over them,
+and the presenter view previews the next page you'll actually show. You can
+still open a skipped page from the overview or by typing its number.
+
+The choice is saved as a `skipped` export, index-aligned like `notes`:
+
+```tsx
+export const skipped = [undefined, true]; // skip page 2
+```
 
 ## Embedding
 
