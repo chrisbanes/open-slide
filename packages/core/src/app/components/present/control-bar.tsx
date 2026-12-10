@@ -20,8 +20,11 @@ import { cn, formatClock, pad2 } from '@/lib/utils';
 const TooltipContainerCtx = createContext<HTMLElement | null>(null);
 
 type Props = {
-  index: number;
+  /** 1-based number among pages that aren't skipped; null on a skipped page. */
+  pageNumber: number | null;
   total: number;
+  canPrev: boolean;
+  canNext: boolean;
   visible: boolean;
   startedAt: number;
   blackout: 'black' | 'white' | null;
@@ -47,8 +50,10 @@ type Props = {
 };
 
 export function PresentControlBar({
-  index,
+  pageNumber,
   total,
+  canPrev,
+  canNext,
   visible,
   startedAt,
   blackout,
@@ -94,21 +99,17 @@ export function PresentControlBar({
               visible ? 'pointer-events-auto' : 'pointer-events-none',
             )}
           >
-            <BarButton label={t.present.prevSlideAria} onClick={onPrev} disabled={index === 0}>
+            <BarButton label={t.present.prevSlideAria} onClick={onPrev} disabled={!canPrev}>
               <ChevronLeft className="size-4" />
             </BarButton>
-            <BarButton
-              label={t.present.nextSlideAria}
-              onClick={onNext}
-              disabled={index >= total - 1}
-            >
+            <BarButton label={t.present.nextSlideAria} onClick={onNext} disabled={!canNext}>
               <ChevronRight className="size-4" />
             </BarButton>
 
             <Divider />
 
             <span className="px-2 font-mono text-[11.5px] tracking-[0.08em] tabular-nums uppercase select-none text-white/85">
-              <span className="text-white">{pad2(index + 1)}</span>
+              <span className="text-white">{pageNumber === null ? '–' : pad2(pageNumber)}</span>
               <span className="text-white/35"> / </span>
               <span>{pad2(total)}</span>
             </span>
@@ -169,19 +170,19 @@ export function PresentControlBar({
               <MobileBarButton
                 label={t.present.prevSlideAria}
                 onClick={() => handleMobileAction(onPrev)}
-                disabled={index === 0}
+                disabled={!canPrev}
               >
                 <ChevronLeft className="size-4" />
               </MobileBarButton>
               <span className="min-w-[3.5rem] px-1 text-center font-mono text-[11.5px] tabular-nums text-white/80 select-none">
-                <span className="text-white">{index + 1}</span>
+                <span className="text-white">{pageNumber ?? '–'}</span>
                 <span className="px-1 text-white/35">/</span>
                 <span>{total}</span>
               </span>
               <MobileBarButton
                 label={t.present.nextSlideAria}
                 onClick={() => handleMobileAction(onNext)}
-                disabled={index >= total - 1}
+                disabled={!canNext}
               >
                 <ChevronRight className="size-4" />
               </MobileBarButton>

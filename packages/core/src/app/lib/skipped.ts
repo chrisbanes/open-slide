@@ -11,3 +11,13 @@ export function nextShownPage(
   }
   return -1;
 }
+
+// Each page's 1-based number counting only pages that aren't skipped, or null
+// for a skipped page.
+export function shownPageNumbers(
+  skipped: (boolean | undefined)[] | undefined,
+  count: number,
+): (number | null)[] {
+  let n = 0;
+  return Array.from({ length: count }, (_, i) => (skipped?.[i] === true ? null : ++n));
+}

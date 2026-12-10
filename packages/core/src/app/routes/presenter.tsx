@@ -41,7 +41,7 @@ import {
 } from '@/lib/inspector/use-notes';
 import { hasModifier, isBackwardKey, isForwardKey, isTypingTarget } from '@/lib/keys';
 import { noteClickWindow } from '@/lib/note-markdown';
-import { nextShownPage } from '@/lib/skipped';
+import { nextShownPage, shownPageNumbers } from '@/lib/skipped';
 import { useDocumentTitle } from '@/lib/use-document-title';
 import { format, plural, useLocale } from '@/lib/use-locale';
 import { useNow } from '@/lib/use-now';
@@ -269,6 +269,7 @@ export function Presenter() {
   const buildsLeft = stepCount - stepIndex;
   const stepsRemaining = buildsLeft > 0;
   const nextSlideIndex = nextShownPage(slide.skipped, index, 1, total);
+  const pageNumbers = shownPageNumbers(slide.skipped, total);
   const hasNextSlide = nextSlideIndex >= 0;
   const hasNext = stepsRemaining || hasNextSlide;
   const nextPageIndex = stepsRemaining || !hasNextSlide ? index : nextSlideIndex;
@@ -402,7 +403,7 @@ export function Presenter() {
             <div className="presenter-row grid shrink-0 gap-4 sm:grid-cols-[minmax(0,1fr)_30%]">
               <PresenterConsole
                 index={index}
-                total={total}
+                pageNumbers={pageNumbers}
                 stepIndex={stepIndex}
                 stepCount={stepCount}
                 canPrev={index > 0 || stepIndex > 0}
@@ -427,7 +428,7 @@ export function Presenter() {
                       ` · ${format(plural(buildsLeft, t.presenter.buildsLeft), { count: buildsLeft })}`}
                   </span>
                   {hasNext && !stepsRemaining && (
-                    <span className="folio">{pad2(nextPageIndex + 1)}</span>
+                    <span className="folio">{pad2(pageNumbers[nextPageIndex] ?? 0)}</span>
                   )}
                 </div>
                 <div
@@ -788,7 +789,7 @@ const READOUT =
 
 function PresenterConsole({
   index,
-  total,
+  pageNumbers,
   stepIndex,
   stepCount,
   canPrev,
@@ -805,7 +806,7 @@ function PresenterConsole({
   onResetTimer,
 }: {
   index: number;
-  total: number;
+  pageNumbers: (number | null)[];
   stepIndex: number;
   stepCount: number;
   canPrev: boolean;
@@ -856,12 +857,12 @@ function PresenterConsole({
             </div>
           </div>
         </div>
-        <SlideCounter total={total} current={index} onJump={onJump} />
+        <SlideCounter pageNumbers={pageNumbers} current={index} onJump={onJump} />
       </div>
 
       <div className="flex flex-col gap-3">
         <DeckProgress
-          total={total}
+          pageNumbers={pageNumbers}
           index={index}
           stepIndex={stepIndex}
           stepCount={stepCount}
@@ -952,17 +953,19 @@ function ConsoleButton({
 }
 
 function SlideCounter({
-  total,
+  pageNumbers,
   current,
   onJump,
 }: {
-  total: number;
+  pageNumbers: (number | null)[];
   current: number;
   onJump: (index: number) => void;
 }) {
   const t = useLocale();
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const total = pageNumbers.filter((n) => n !== null).length;
+  const currentNumber = pageNumbers[current];
   const digits = Math.max(2, String(total).length);
   return (
     <form
@@ -970,7 +973,7 @@ function SlideCounter({
         e.preventDefault();
         const n = Number.parseInt(value, 10);
         if (Number.isFinite(n) && n >= 1 && n <= total) {
-          onJump(n - 1);
+          onJump(pageNumbers.indexOf(n));
           inputRef.current?.blur();
         }
       }}
@@ -990,7 +993,7 @@ function SlideCounter({
           onKeyDown={(e) => {
             if (e.key === 'Escape') e.currentTarget.blur();
           }}
-          placeholder={pad2(current + 1)}
+          placeholder={currentNumber == null ? '–' : pad2(currentNumber)}
           className="box-content h-[1em] rounded-[6px] bg-transparent px-1.5 py-1 text-right caret-brand outline-none transition-colors duration-100 placeholder:text-foreground hover:bg-foreground/[0.06] focus:bg-foreground/[0.08] focus:placeholder:text-foreground/25"
           style={{ width: `${digits}ch` }}
         />
@@ -1002,13 +1005,13 @@ function SlideCounter({
 }
 
 function DeckProgress({
-  total,
+  pageNumbers,
   index,
   stepIndex,
   stepCount,
   onJump,
 }: {
-  total: number;
+  pageNumbers: (number | null)[];
   index: number;
   stepIndex: number;
   stepCount: number;
@@ -1017,9 +1020,10 @@ function DeckProgress({
   const t = useLocale();
   const stepFraction = stepCount > 0 ? Math.min(1, (stepIndex + 1) / (stepCount + 1)) : 1;
   return (
-    <div className={cn('flex h-3 items-stretch', total > 48 ? 'gap-px' : 'gap-[3px]')}>
-      {Array.from({ length: total }, (_, i) => {
-        const label = format(t.present.overviewGoToAria, { n: i + 1 });
+    <div className={cn('flex h-3 items-stretch', pageNumbers.length > 48 ? 'gap-px' : 'gap-[3px]')}>
+      {pageNumbers.map((n, i) => {
+        if (n === null) return null;
+        const label = format(t.present.overviewGoToAria, { n });
         return (
           <button
             // biome-ignore lint/suspicious/noArrayIndexKey: pages list is render-stable

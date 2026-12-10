@@ -5,7 +5,7 @@ import { useWheelPageNavigation } from '@/lib/use-wheel-page-navigation';
 import { cn } from '@/lib/utils';
 import type { DesignSystem } from '../lib/design';
 import type { Page } from '../lib/sdk';
-import { nextShownPage } from '../lib/skipped';
+import { nextShownPage, shownPageNumbers } from '../lib/skipped';
 import type { EntryDirection, StepAggregate, StepController } from '../lib/step-context';
 import type { SlideTransition } from '../lib/transition';
 import { useIsMobile } from '../lib/use-is-mobile';
@@ -127,6 +127,12 @@ export function Player({
   const nextIndex = nextShownPage(skipped, index, 1, pages.length);
   const canPrev = prevIndex >= 0;
   const canNext = nextIndex >= 0;
+  const pageNumbers = useMemo(
+    () => shownPageNumbers(skipped, pages.length),
+    [skipped, pages.length],
+  );
+  const shownTotal = pageNumbers.filter((n) => n !== null).length;
+  const shownThroughCurrent = pageNumbers.slice(0, index + 1).filter((n) => n !== null).length;
 
   // Stepping past either end nudges the slide like a rubber band so the
   // press visibly registered; past the last slide a hint says how to leave.
@@ -203,6 +209,13 @@ export function Player({
     if (nextIndex >= 0) handleIndexChange(nextIndex, 'forward');
     else bumpEdge('end');
   }, [nextIndex, handleIndexChange, bumpEdge]);
+  const jumpToShownPage = useCallback(
+    (i: number) => {
+      const target = pageNumbers.indexOf(i + 1);
+      if (target >= 0) handleIndexChange(target);
+    },
+    [pageNumbers, handleIndexChange],
+  );
 
   const overlayActive = controls && (overviewOpen || helpOpen);
   const overlayActiveRef = useRef(overlayActive);
@@ -531,15 +544,21 @@ export function Player({
 
       {controls && (
         <div data-osd-chrome style={{ display: 'contents' }}>
-          <PresentProgressBar index={index} total={pages.length} visible={chromeVisible} />
+          <PresentProgressBar
+            index={shownThroughCurrent - 1}
+            total={shownTotal}
+            visible={chromeVisible}
+          />
           <PresentBlackoutOverlay mode={blackout} />
           <PresentLastSlideHint shownAt={lastSlideHintAt} />
-          <PresentJumpInput pageCount={pages.length} onJump={handleIndexChange} />
+          <PresentJumpInput pageCount={shownTotal} onJump={jumpToShownPage} />
           <PresentLaserPointer enabled={laser} />
           <PresentControlBar
             tooltipContainer={rootEl}
-            index={index}
-            total={pages.length}
+            pageNumber={pageNumbers[index]}
+            total={shownTotal}
+            canPrev={canPrev}
+            canNext={canNext}
             visible={chromeVisible}
             startedAt={startedAt}
             blackout={blackout}
